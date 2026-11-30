@@ -46,6 +46,8 @@ clean: down local-down ## Stop everything, then remove builds, node_modules, cac
 	  packages/adapters/*/node_modules packages/adapters/*/dist packages/adapters/*/.turbo \
 	  tests/*/node_modules tests/*/.turbo \
 	  examples/*/node_modules \
+	  docs-dev/node_modules docs-dev/dist docs-dev/dist-ssr docs-dev/.tanstack \
+	  docs-dev/.nitro docs-dev/.output docs-dev/.vinxi docs-dev/.wrangler \
 	  packages/cli/test/.tmp
 	@find . -name '*.tsbuildinfo' -not -path '*/node_modules/*' -delete
 	@echo "Clean. Run 'make install' (or 'make up') to start again."
