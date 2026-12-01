@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+
 import {
   composeMiddleware,
   createRoute,
@@ -24,6 +25,7 @@ describe("composeMiddleware", () => {
       };
     const run = composeMiddleware([tracer("a"), tracer("b")], () => {
       log.push("handler");
+
       return "done";
     });
 
@@ -33,6 +35,7 @@ describe("composeMiddleware", () => {
 
   it("calls the handler directly when there is no middleware", async () => {
     const run = composeMiddleware([], () => 42);
+
     expect(await run(makeContext())).toBe(42);
   });
 
@@ -41,6 +44,7 @@ describe("composeMiddleware", () => {
     const run = composeMiddleware([() => reply(429, { error: "slow down" })], () => {
       handlerRan = true;
     });
+
     expect(await run(makeContext())).toMatchObject({ status: 429 });
     expect(handlerRan).toBe(false);
   });
@@ -54,12 +58,14 @@ describe("composeMiddleware", () => {
       ],
       () => "secret",
     );
+
     await expect(run(makeContext())).rejects.toMatchObject({ status: 401 });
   });
 
   it("lets middleware replace the downstream result", async () => {
     const wrap: Middleware = async (_ctx, next) => ({ data: await next() });
     const run = composeMiddleware([wrap], () => [1, 2]);
+
     expect(await run(makeContext())).toEqual({ data: [1, 2] });
   });
 
@@ -72,6 +78,7 @@ describe("composeMiddleware", () => {
       ],
       () => "kept",
     );
+
     expect(await run(makeContext())).toBe("kept");
   });
 
@@ -80,11 +87,13 @@ describe("composeMiddleware", () => {
       [
         (ctx, next) => {
           ctx.state.user = { id: "u1" };
+
           return next();
         },
       ],
       (ctx) => ctx.state.user,
     );
+
     expect(await run(makeContext())).toEqual({ id: "u1" });
   });
 
@@ -93,11 +102,13 @@ describe("composeMiddleware", () => {
       [
         (ctx, next) => {
           ctx.state.count = ((ctx.state.count as number | undefined) ?? 0) + 1;
+
           return next();
         },
       ],
       (ctx) => ctx.state.count,
     );
+
     expect(await run(makeContext())).toBe(1);
     expect(await run(makeContext())).toBe(1);
   });
@@ -112,12 +123,14 @@ describe("composeMiddleware", () => {
       ],
       () => "x",
     );
+
     await expect(run(makeContext())).rejects.toThrow(/more than once/);
   });
 
   it("explains a middleware that forgot to call next()", async () => {
     const forgetful: Middleware = function checkAuth() {};
     const run = composeMiddleware([forgetful], () => "x");
+
     await expect(run(makeContext("/users/[id]"))).rejects.toThrow(
       /middleware "checkAuth" for \/users\/\[id\] neither called next\(\)/,
     );
@@ -128,6 +141,7 @@ describe("withMiddleware", () => {
   const requireToken: Middleware = (ctx, next) => {
     if (ctx.headers.get("authorization") !== "Bearer t") throw new HttpError(401);
     ctx.state.user = "u1";
+
     return next();
   };
   const auth = withMiddleware(requireToken);
@@ -135,15 +149,18 @@ describe("withMiddleware", () => {
   it("protects one handler and leaves others public", async () => {
     const GET = () => "public";
     const POST = auth(({ state }: RouteContext) => ({ by: state.user }));
+
     expect(await GET()).toBe("public");
     await expect(POST(makeContext("/"))).rejects.toMatchObject({ status: 401 });
     const signedIn = makeContext("/", { headers: new Headers({ authorization: "Bearer t" }) });
+
     expect(await POST(signedIn)).toEqual({ by: "u1" });
   });
 
   it("keeps the handler's typed context and createRoute() pattern check", async () => {
     const PUT = auth(createRoute("/items/[id]").handle(({ params }) => params.id));
     const source = (file: string, mod: unknown): ModuleSource => ({ file, load: () => mod });
+
     await expect(
       resolveRoutes({ routes: [source("items/[id].ts", { PUT })] }),
     ).resolves.toHaveLength(1);

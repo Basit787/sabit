@@ -23,7 +23,20 @@
     "sabit",
     "router",
     "file-based-routing",
-    "hono"
+    "hono",
+    "backend-file-based-routing",
+    "file-routing",
+    "filesystem-routing",
+    "fs-routing",
+    "directory-routing",
+    "api-routes",
+    "rest-api",
+    "routing",
+    "backend",
+    "nodejs",
+    "typescript",
+    "hono-router",
+    "edge"
   ],
   "exports": {
     ".": {

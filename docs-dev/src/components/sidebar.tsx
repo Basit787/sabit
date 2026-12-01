@@ -2,11 +2,13 @@ import { useLocation } from "@tanstack/react-router";
 import { cn } from "cn";
 import { ChevronDown } from "lucide-react";
 import { useEffect, useState } from "react";
+
 import { RouteLink } from "@/components/doc";
 import { type NavSection, nav } from "@/config/nav";
 
 export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   const { pathname } = useLocation();
+
   return (
     <nav className="flex flex-col gap-1 py-6 pr-2 text-sm">
       {nav.map((section) => (

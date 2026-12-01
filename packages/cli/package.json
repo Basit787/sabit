@@ -22,7 +22,27 @@
     "sabit",
     "cli",
     "file-based-routing",
-    "scaffold"
+    "scaffold",
+    "backend-file-based-routing",
+    "file-routing",
+    "filesystem-routing",
+    "fs-routing",
+    "directory-routing",
+    "api-routes",
+    "rest-api",
+    "routing",
+    "router",
+    "backend",
+    "nodejs",
+    "typescript",
+    "generator",
+    "codegen",
+    "boilerplate",
+    "starter",
+    "express",
+    "hono",
+    "fastify",
+    "nestjs"
   ],
   "bin": {
     "sabit": "./dist/bin.js"

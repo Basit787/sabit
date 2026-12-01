@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+
 import { C, Callout, Code, DocLink, Ext, H2, H3, Table } from "@/components/doc";
 import { DocPage } from "@/components/doc-page";
 
@@ -17,7 +18,7 @@ npx sabit setup auth --auth better-auth`}</Code>
 
       <H2>What you get, either way</H2>
       <p>
-        Both strategies keep their code in <C>src/auth/</C> and expose the same endpoints:
+        Both strategies keep their code in <C>src/lib/auth/</C> and expose the same endpoints:
       </p>
       <Table
         head={["Route", "Body", "What it does"]}
@@ -32,11 +33,13 @@ npx sabit setup auth --auth better-auth`}</Code>
         <li>
           On the first start in development they create an <C>admin@example.com</C> /{" "}
           <C>12345678</C> admin. Change its email and password after signing in — it isn't created
-          again while an admin exists.
+          again while an admin exists. With Prisma the seed is <C>prisma/seed.mjs</C>, run by{" "}
+          <C>npm run db:seed</C> and by <C>sabit dev</C> after each migration.
         </li>
         <li>
-          The access list resolves the caller through <C>src/auth/index.ts</C>'s <C>currentUser</C>,
-          so your <C>src/middleware.ts</C> rules (<C>true</C> / <C>"admin"</C>) work unchanged.
+          The access list resolves the caller through <C>src/lib/auth/index.ts</C>'s{" "}
+          <C>currentUser</C>, so your <C>src/middleware.ts</C> rules (<C>true</C> / <C>"admin"</C>)
+          work unchanged.
         </li>
         <li>
           <C>/users</C> becomes admin-only account management.
@@ -55,7 +58,7 @@ npx sabit setup auth --auth better-auth`}</Code>
           ["Access + refresh tokens", "short-lived access token; refresh token rotated on use"],
           ["httpOnly cookies", "refresh token isn't readable from JavaScript"],
           [<C key="a">POST /auth/refresh</C>, "exchange a valid refresh token for a new pair"],
-          ["Your own code", "everything lives in src/auth/, helpers in src/auth/utils/"],
+          ["Your own code", "everything lives in src/lib/auth/, helpers in src/lib/auth/utils/"],
         ]}
       />
       <Code lang="sh">{`# log in, then call a protected route with the access token

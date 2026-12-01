@@ -1,10 +1,14 @@
 import { existsSync } from "node:fs";
-import { relative } from "node:path";
+import { join, relative } from "node:path";
+import { pathToFileURL } from "node:url";
+
 import { HTTP_METHODS } from "@sabit/router";
 import { loadRoutes } from "@sabit/router/fs";
+
 import type { Command } from "../command.ts";
 import { resolveRoutesDir } from "../project.ts";
-import { displayPath } from "../templates.ts";
+import { displayPath } from "../templates/index.ts";
+import { ALIAS_HOOK } from "./dev.ts";
 
 export const routes: Command = {
   name: "routes",
@@ -16,15 +20,24 @@ export const routes: Command = {
   options: { routes: { type: "string" } },
   async run({ flags, cwd, out }) {
     const routesDir = resolveRoutesDir(cwd, flags.routes as string | undefined);
+
     if (!existsSync(routesDir)) {
       out.error(
         `No routes directory at ${relative(cwd, routesDir) || "."}. Create one with: sabit add users`,
       );
+
       return 1;
     }
+
+    // Route files use @/ imports; Node resolves them through the project's hook.
+    const hook = join(cwd, ALIAS_HOOK);
+
+    if (existsSync(hook)) await import(pathToFileURL(hook).href);
     const loaded = await loadRoutes(routesDir);
+
     if (loaded.length === 0) {
       out.log("No routes yet. Create some with: sabit add users");
+
       return 0;
     }
 
@@ -49,6 +62,7 @@ export const routes: Command = {
     out.log(
       `${loaded.length} route${loaded.length === 1 ? "" : "s"} in ${relative(cwd, routesDir) || "."}`,
     );
+
     return 0;
   },
 };

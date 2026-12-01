@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+
 import { C, Callout, Code, H2, Table } from "@/components/doc";
 import { DocPage } from "@/components/doc-page";
 
@@ -18,7 +19,6 @@ function Content() {
           [<C key="a">npm run dev</C>, "Run with reload; new folders become endpoints"],
           [<C key="b">npx sabit add &lt;name&gt;</C>, "Create a resource (--no-item skips [id])"],
           [<C key="c">npx sabit setup</C>, "Add a database, auth, services or Docker"],
-          [<C key="d">npx sabit watch</C>, "Only the folder watching, without a server"],
           [<C key="e">npx sabit routes</C>, "List every endpoint"],
           [<C key="f">npx sabit generate</C>, "Rewrite src/sabit.route.ts"],
           [<C key="g">npm run build</C>, "Compile for production (npm start runs it)"],
@@ -35,8 +35,8 @@ function Content() {
       <H2>Databases and migrations</H2>
       <p>
         Add a database with <C>npx sabit setup database</C>. After that, <C>npm run dev</C> keeps it
-        in step with your schema: change <C>prisma/schema.prisma</C> or <C>src/db/schema.ts</C> and
-        sabit writes a migration named after the change (<C>init</C>, <C>create_posts</C>,{" "}
+        in step with your schema: change <C>prisma/schema.prisma</C> or <C>src/lib/db/schema.ts</C>{" "}
+        and sabit writes a migration named after the change (<C>init</C>, <C>create_posts</C>,{" "}
         <C>add_nickname_to_users</C>), then applies it.
       </p>
 

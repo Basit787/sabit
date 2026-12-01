@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+
 import { C, Callout, Code, DocLink, Ext, H2, Table } from "@/components/doc";
 import { DocPage } from "@/components/doc-page";
 
@@ -18,8 +19,8 @@ function Content() {
         title="src/middleware.ts"
         lang="ts"
       >{`const access: Partial<Record<RoutePattern, AuthExport>> = {
-  "/products": { POST: true }, // writes need a signed-in user
-  "/products/[id]": { PUT: true, DELETE: "admin" }, // deletes need an admin
+  "/products": { GET: false, POST: true }, // reads public, writes need a signed-in user
+  "/products/[id]": { GET: false, PUT: true, DELETE: "admin" }, // deletes need an admin
   "/users": "admin", // a whole route, admins only
 };`}</Code>
       <Table
@@ -37,7 +38,11 @@ function Content() {
       />
       <ul>
         <li>
-          Set it per method (<C>{"{ POST: true }"}</C>) or for the whole route (<C>"admin"</C>).
+          Set it per method (<C>{"{ GET: false, POST: true }"}</C>) or for the whole route (
+          <C>"admin"</C>).
+        </li>
+        <li>
+          A route or method left out needs a signed-in user: only <C>false</C> makes it public.
         </li>
         <li>
           No user on a protected route → <C>401</C>. Wrong role → <C>403</C>.
@@ -53,7 +58,7 @@ function Content() {
 
       <H2>Who is calling</H2>
       <p>
-        The middleware asks <C>src/auth/index.ts</C> who is making the request through a{" "}
+        The middleware asks <C>src/lib/auth/index.ts</C> who is making the request through a{" "}
         <C>currentUser</C> function. New projects start with a demo implementation:{" "}
         <C>Authorization: Bearer &lt;ADMIN_TOKEN&gt;</C> is an admin and{" "}
         <C>Bearer &lt;AUTH_TOKEN&gt;</C> is a user.
@@ -65,8 +70,9 @@ curl -X POST localhost:3000/products -H 'authorization: Bearer secret' \\
       <H2>Real sign-in: sabit setup auth</H2>
       <p>
         When you're ready for real authentication, pick one. Both keep their code in{" "}
-        <C>src/auth/</C> and expose the same routes — <C>POST /auth/register</C>, <C>/auth/login</C>
-        , <C>/auth/logout</C> and <C>GET /auth/me</C> — so the rest of your app doesn't change.
+        <C>src/lib/auth/</C> and expose the same routes — <C>POST /auth/register</C>,{" "}
+        <C>/auth/login</C>, <C>/auth/logout</C> and <C>GET /auth/me</C> — so the rest of your app
+        doesn't change.
       </p>
       <Table
         head={["Option", "Flag", "What you get"]}

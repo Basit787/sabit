@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+
 import {
   createRoute,
   executeRoute,
@@ -13,7 +14,9 @@ const source = (file: string, mod: unknown): ModuleSource => ({ file, load: () =
 
 async function problemsOf(promise: Promise<unknown>) {
   const error = await promise.catch((e: unknown) => e);
+
   expect(error).toBeInstanceOf(RouteDefinitionError);
+
   return (error as RouteDefinitionError).problems;
 }
 
@@ -35,11 +38,13 @@ describe("resolveRoutes", () => {
         }),
       ],
     });
+
     expect(route?.methods).toEqual(["HEAD", "GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"]);
   });
 
   it("computes the Allow list and 405 fallbacks", async () => {
     const [route] = await resolveRoutes({ routes: [source("a.ts", { GET: () => 1 })] });
+
     if (!route) throw new Error("missing route");
     expect(route.allow).toEqual(["HEAD", "GET", "OPTIONS"]);
     expect(fallbackMethods(route)).toEqual(["POST", "PUT", "PATCH", "DELETE", "OPTIONS"]);
@@ -49,6 +54,7 @@ describe("resolveRoutes", () => {
     const routes = await resolveRoutes({
       routes: [{ file: "a.ts", load: async () => ({ GET: () => "a" }) }],
     });
+
     expect(routes).toHaveLength(1);
   });
 
@@ -56,6 +62,7 @@ describe("resolveRoutes", () => {
     const log: string[] = [];
     const mw = (name: string) => async (_ctx: unknown, next: () => Promise<unknown>) => {
       log.push(name);
+
       return next();
     };
     const [route] = await resolveRoutes({
@@ -64,6 +71,7 @@ describe("resolveRoutes", () => {
           middleware: mw("route"),
           GET: () => {
             log.push("handler");
+
             return "ok";
           },
         }),
@@ -73,6 +81,7 @@ describe("resolveRoutes", () => {
         source("middleware.ts", { default: mw("root") }),
       ],
     });
+
     if (!route) throw new Error("missing route");
     await executeRoute(route, "GET", makeContext("/users/[id]"));
     expect(log).toEqual(["root", "users-1", "users-2", "route", "handler"]);
@@ -93,6 +102,7 @@ describe("resolveRoutes", () => {
       }),
     );
     const byFile = Object.fromEntries(problems.map((p) => [p.file, p]));
+
     expect(Object.keys(byFile).sort()).toEqual([
       "bad-mw.ts",
       "default.ts",
@@ -121,6 +131,7 @@ describe("resolveRoutes", () => {
         },
       ],
     }).catch((e: unknown) => e)) as RouteDefinitionError;
+
     expect(error.problems[0]?.message).toBe("failed to load: Unexpected token");
     expect(error.cause).toBe(boom);
   });
@@ -130,6 +141,7 @@ describe("resolveRoutes", () => {
     const problems = await problemsOf(
       resolveRoutes({ routes: [source("users/[id].ts", { GET })] }),
     );
+
     expect(problems[0]?.message).toMatch(/createRoute\("\/user\/\[id\]"\)/);
     expect(problems[0]?.hint).toBe('change it to createRoute("/users/[id]")');
   });
@@ -138,6 +150,7 @@ describe("resolveRoutes", () => {
     const routes = await resolveRoutes({
       routes: [source("[slug].ts", { GET: () => 1 }), source("about.ts", { GET: () => 1 })],
     });
+
     expect(routes.map((r) => r.pattern)).toEqual(["/about", "/[slug]"]);
   });
 });
@@ -145,13 +158,16 @@ describe("resolveRoutes", () => {
 describe("executeRoute", () => {
   const load = async (mod: Record<string, unknown>) => {
     const [route] = await resolveRoutes({ routes: [source("thing.ts", mod)] });
+
     if (!route) throw new Error("missing route");
+
     return route;
   };
 
   it("normalizes the handler result", async () => {
     const route = await load({ GET: () => ({ ok: true }) });
     const outcome = await executeRoute(route, "GET", makeContext("/thing"));
+
     expect(outcome.status).toBe(200);
     expect(await readBody(outcome.body)).toBe('{"ok":true}');
   });
@@ -159,12 +175,14 @@ describe("executeRoute", () => {
   it("serves HEAD with the GET handler when there is no HEAD export", async () => {
     const route = await load({ GET: () => "body" });
     const outcome = await executeRoute(route, "HEAD", makeContext("/thing", { method: "HEAD" }));
+
     expect(outcome.status).toBe(200);
   });
 
   it("answers 405 with Allow for unhandled methods", async () => {
     const route = await load({ GET: () => 1, POST: () => 1 });
     const outcome = await executeRoute(route, "DELETE", makeContext("/thing"));
+
     expect(outcome.status).toBe(405);
     expect(outcome.headers.get("allow")).toBe("HEAD, GET, POST, OPTIONS");
     expect(JSON.parse(String(outcome.body))).toEqual({
@@ -175,6 +193,7 @@ describe("executeRoute", () => {
   it("answers OPTIONS with 204 and Allow when not exported", async () => {
     const route = await load({ PUT: () => 1 });
     const outcome = await executeRoute(route, "OPTIONS", makeContext("/thing"));
+
     expect(outcome.status).toBe(204);
     expect(outcome.headers.get("allow")).toBe("PUT, OPTIONS");
   });
@@ -187,6 +206,7 @@ describe("executeRoute", () => {
       },
     });
     const outcome = await executeRoute(route, "GET", makeContext("/thing"));
+
     expect(outcome.status).toBe(404);
     expect(JSON.parse(String(outcome.body)).error.message).toBe("Thing not found");
   });
@@ -198,6 +218,7 @@ describe("executeRoute", () => {
         throw boom;
       },
     });
+
     await expect(executeRoute(route, "GET", makeContext("/thing"))).rejects.toBe(boom);
   });
 });

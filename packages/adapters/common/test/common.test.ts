@@ -1,10 +1,13 @@
 import { createContext, HttpError, resolveRoutes } from "@sabit/router";
 import { describe, expect, it, vi } from "vitest";
+
 import { corsOrigin, createRateLimiter, createRunner, readTextWithLimit } from "../src/index.ts";
 
 async function route(GET: () => unknown) {
   const [resolved] = await resolveRoutes({ routes: [{ file: "x/api.ts", load: () => ({ GET }) }] });
+
   if (!resolved) throw new Error("no route");
+
   return resolved;
 }
 const ctx = (r: Awaited<ReturnType<typeof route>>) =>
@@ -24,6 +27,7 @@ describe("createRunner", () => {
     });
     const onError = vi.fn();
     const outcome = await createRunner({ onError })(r, "GET", ctx(r), "1.2.3.4");
+
     expect(outcome.status).toBe(500);
     expect(String(outcome.body)).not.toContain("secret");
     expect(JSON.parse(String(outcome.body))).toEqual({
@@ -36,15 +40,18 @@ describe("createRunner", () => {
     const r = await route(() => {
       throw new HttpError(404, "Nope");
     });
+
     expect((await createRunner()(r, "GET", ctx(r), undefined)).status).toBe(404);
   });
 
   it("rate limits per client", async () => {
     const r = await route(() => ({ ok: true }));
     const run = createRunner({ rateLimit: { max: 2 } });
+
     expect((await run(r, "GET", ctx(r), "a")).status).toBe(200);
     expect((await run(r, "GET", ctx(r), "a")).status).toBe(200);
     const limited = await run(r, "GET", ctx(r), "a");
+
     expect(limited.status).toBe(429);
     expect(limited.headers.get("retry-after")).toMatch(/^\d+$/);
     expect((await run(r, "GET", ctx(r), "b")).status).toBe(200);
@@ -55,6 +62,7 @@ describe("createRateLimiter", () => {
   it("starts a new window after windowMs", () => {
     vi.useFakeTimers();
     const limit = createRateLimiter({ max: 1, windowMs: 1000 });
+
     expect(limit("a")).toBeUndefined();
     expect(limit("a")?.status).toBe(429);
     vi.advanceTimersByTime(1001);
@@ -65,6 +73,7 @@ describe("createRateLimiter", () => {
 
 describe("readTextWithLimit", () => {
   const stream = (text: string) => new Response(text).body as ReadableStream<Uint8Array>;
+
   it("reads bodies under the limit", async () => {
     expect(await readTextWithLimit(stream("hello"), "5", 10)).toBe("hello");
   });

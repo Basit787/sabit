@@ -1,5 +1,7 @@
 import { parseArgs } from "node:util";
+
 import { RouteDefinitionError } from "@sabit/router";
+
 import type { Command, Output } from "./command.ts";
 import { commands } from "./commands/index.ts";
 import { cliVersion } from "./project.ts";
@@ -18,6 +20,7 @@ const consoleOutput: Output = {
 
 function mainHelp(): string {
   const width = Math.max(...commands.map((c) => c.name.length));
+
   return [
     "Usage: sabit <command> [options]",
     "",
@@ -39,20 +42,27 @@ export async function run(argv: readonly string[], options: RunOptions = {}): Pr
 
   if (name === undefined || name === "--help" || name === "-h" || name === "help") {
     out.log(mainHelp());
+
     return 0;
   }
+
   if (name === "--version" || name === "-v") {
     out.log(cliVersion());
+
     return 0;
   }
 
   const command = findCommand(name);
+
   if (!command) {
     out.error(`Unknown command "${name}".\n\n${mainHelp()}`);
+
     return 1;
   }
+
   if (rest.includes("--help") || rest.includes("-h")) {
     out.log(`Usage: ${command.usage}`);
+
     return 0;
   }
 
@@ -70,16 +80,21 @@ export async function run(argv: readonly string[], options: RunOptions = {}): Pr
       out,
       interactive: options.interactive ?? Boolean(process.stdin.isTTY),
     });
+
     return code ?? 0;
   } catch (error) {
     if (error instanceof RouteDefinitionError || error instanceof UsageError) {
       out.error(error.message);
+
       return 1;
     }
+
     if ((error as { code?: string }).code?.startsWith("ERR_PARSE_ARGS")) {
       out.error(`${(error as Error).message}\n\nUsage: ${command.usage}`);
+
       return 1;
     }
+
     throw error;
   }
 }

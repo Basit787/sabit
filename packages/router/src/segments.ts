@@ -69,6 +69,7 @@ export function tryParseRoutePath(
     if (isLast && FOLDER_ROUTE_NAMES.has(part)) return;
 
     const group = GROUP.exec(part);
+
     if (group) {
       if (isLast) {
         problems.push({
@@ -76,13 +77,17 @@ export function tryParseRoutePath(
           message: `"${part}" looks like a route group, but route groups must be directories`,
           hint: `move it to "${part}/index" or rename it`,
         });
+
         return;
       }
+
       groups.push(group[1] as string);
+
       return;
     }
 
     const segment = parseSegment(part, file, problems);
+
     if (!segment) return;
 
     if (segment.kind !== "static") {
@@ -93,12 +98,14 @@ export function tryParseRoutePath(
           hint: "give each dynamic segment a unique name",
         });
       }
+
       seenParams.add(segment.name);
     }
 
     if ((segment.kind === "catchAll" || segment.kind === "optionalCatchAll") && !isLast) {
       const nextIsIndexOnly =
         index === parts.length - 2 && FOLDER_ROUTE_NAMES.has(parts[parts.length - 1] as string);
+
       if (!nextIsIndexOnly) {
         problems.push({
           file,
@@ -112,19 +119,23 @@ export function tryParseRoutePath(
   });
 
   if (problems.length > 0) return { ok: false, problems };
+
   return { ok: true, value: { segments, groups, pattern: renderPattern(segments) } };
 }
 
 // Like {@link tryParseRoutePath}, but throws a {@link RouteDefinitionError}.
 export function parseRoutePath(pathWithoutExtension: string, file?: string): ParsedRoutePath {
   const result = tryParseRoutePath(pathWithoutExtension, file);
+
   if (!result.ok) throw new RouteDefinitionError(result.problems);
+
   return result.value;
 }
 
 function parseSegment(part: string, file: string, problems: RouteProblem[]): Segment | null {
   if (part === "") {
     problems.push({ file, message: "path contains an empty segment" });
+
     return null;
   }
 
@@ -133,6 +144,7 @@ function parseSegment(part: string, file: string, problems: RouteProblem[]): Seg
       /^\[\[\.\.\.([^\]]*)\]\]$/.exec(part) ??
       /^\[\.\.\.([^\]]*)\]$/.exec(part) ??
       /^\[([^\].]*)\]$/.exec(part);
+
     if (!match) {
       if (!part.endsWith("]")) {
         problems.push({
@@ -140,26 +152,34 @@ function parseSegment(part: string, file: string, problems: RouteProblem[]): Seg
           message: `"${part}" mixes static text and a dynamic segment`,
           hint: "dynamic segments must be the whole file or folder name, e.g. users/[id].ts",
         });
+
         return null;
       }
+
       problems.push({
         file,
         message: `"${part}" is not a valid dynamic segment`,
         hint: "use [name], [...name] or [[...name]] as the whole file or folder name",
       });
+
       return null;
     }
+
     const name = match[1] as string;
+
     if (!PARAM_NAME.test(name)) {
       problems.push({
         file,
         message: `"${name}" in "${part}" is not a valid param name`,
         hint: "param names must start with a letter or _ and contain only letters, digits and _",
       });
+
       return null;
     }
+
     if (part.startsWith("[[")) return { kind: "optionalCatchAll", name };
     if (part.startsWith("[...")) return { kind: "catchAll", name };
+
     return { kind: "dynamic", name };
   }
 
@@ -169,6 +189,7 @@ function parseSegment(part: string, file: string, problems: RouteProblem[]): Seg
       message: `"${part}" mixes static text and a dynamic segment`,
       hint: "dynamic segments must be the whole file or folder name, e.g. users/[id].ts",
     });
+
     return null;
   }
 
@@ -178,6 +199,7 @@ function parseSegment(part: string, file: string, problems: RouteProblem[]): Seg
       message: `"${part}" contains characters that are not allowed in a static path segment`,
       hint: "use letters, digits and - . _ ~ (characters like : * ? ( ) { } + ! are router syntax)",
     });
+
     return null;
   }
 

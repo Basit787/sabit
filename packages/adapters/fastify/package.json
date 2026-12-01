@@ -23,7 +23,19 @@
     "sabit",
     "router",
     "file-based-routing",
-    "fastify"
+    "fastify",
+    "backend-file-based-routing",
+    "file-routing",
+    "filesystem-routing",
+    "fs-routing",
+    "directory-routing",
+    "api-routes",
+    "rest-api",
+    "routing",
+    "backend",
+    "nodejs",
+    "typescript",
+    "fastify-plugin"
   ],
   "exports": {
     ".": {

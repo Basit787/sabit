@@ -20,6 +20,7 @@ export async function executeRoute(
     if (method === "OPTIONS") {
       return { status: 204, headers: new Headers({ allow }), body: null };
     }
+
     return errorOutcome(new HttpError(405, "Method Not Allowed", { headers: { allow } }));
   }
 

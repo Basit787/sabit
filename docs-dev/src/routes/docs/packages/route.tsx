@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+
 import { C, H2, Table } from "@/components/doc";
 import { DocPage } from "@/components/doc-page";
 
@@ -40,7 +41,7 @@ function Content() {
         rows={[
           [
             <C key="a">@sabit/router</C>,
-            "RouteContext, HttpError, reply, compilation and matching",
+            "RouteContext, HttpError, HttpResponse, compilation and matching",
             "any (web APIs only)",
           ],
           [<C key="b">@sabit/router/fs</C>, "loadRoutes(dir), scanRoutes(dir)", "Node.js"],

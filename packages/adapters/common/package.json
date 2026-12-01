@@ -22,7 +22,21 @@
   "keywords": [
     "sabit",
     "router",
-    "file-based-routing"
+    "file-based-routing",
+    "backend-file-based-routing",
+    "file-routing",
+    "filesystem-routing",
+    "fs-routing",
+    "directory-routing",
+    "api-routes",
+    "rest-api",
+    "routing",
+    "backend",
+    "nodejs",
+    "typescript",
+    "middleware",
+    "cors",
+    "rate-limit"
   ],
   "exports": {
     ".": {

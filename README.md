@@ -72,7 +72,7 @@ as JSON:
 
 ```ts
 // src/routes/products/[id]/api.ts
-import { HttpError, type RouteContext, reply } from "@sabit/router";
+import { CreatedResponse, HttpError, type RouteContext } from "@sabit/router";
 
 type Context = RouteContext<"/products/[id]">;
 
@@ -86,7 +86,7 @@ export const DELETE = ({ params }: Context) => {
   remove(params.id); // returning nothing → 204
 };
 
-export const POST = ({ body }: Context) => reply(201, create(body)); // custom status
+export const POST = ({ body }: Context) => new CreatedResponse(create(body)); // 201
 ```
 
 Each handler gets `params`, `query`, `body`, `headers`, `method`, `path` and
@@ -123,16 +123,17 @@ routes to the list as public (`false`); change the value to protect one:
 
 ```ts
 const access: Partial<Record<RoutePattern, AuthExport>> = {
-  "/products": { POST: true }, // writes: signed in
-  "/products/[id]": { PUT: true, DELETE: "admin" }, // deletes: admins
+  "/products": { GET: false, POST: true }, // reads public, writes signed in
+  "/products/[id]": { GET: false, PUT: true, DELETE: "admin" }, // deletes: admins
   "/users": "admin", // a whole route
 };
 ```
 
 - `false` is public, `true` needs a signed-in user, `"admin"` that role.
+- A route or method left out needs a signed-in user: only `false` makes it public.
 - Deleting a route folder removes its entry.
 - No user → `401`; wrong role → `403`.
-- The middleware asks `src/auth/index.ts` who is calling (`currentUser`).
+- The middleware asks `src/lib/auth/index.ts` who is calling (`currentUser`).
 
 New projects start with a demo `currentUser`: `Authorization: Bearer
 <ADMIN_TOKEN>` is an admin and `Bearer <AUTH_TOKEN>` is a user.
@@ -145,13 +146,14 @@ curl -X POST localhost:3000/products -H 'authorization: Bearer secret' \
 
 ### Real sign-in: `sabit setup auth`
 
-Pick one; both keep their code in `src/auth/` (one small file per job, helpers
-in `src/auth/utils/`) and have the same routes: `POST /auth/register`,
+Pick one; both keep their code in `src/lib/auth/` (helpers in `src/lib/auth/utils/`)
+and have the same routes: `POST /auth/register`,
 `/auth/login`, `/auth/logout` and `GET /auth/me`. Register takes `name`,
 `email` and `password`; login takes `email` and `password`. On the first start
 in development they create an `admin@example.com` / `12345678` admin; change
 its email and password after signing in (it isn't created again while an admin
-exists).
+exists). With Prisma the seed is `prisma/seed.mjs`, run by `npm run db:seed` and by
+`sabit dev` after each migration.
 
 | Option      | Flag                 | What you get                                                                    |
 | ----------- | -------------------- | ------------------------------------------------------------------------------- |
@@ -191,13 +193,12 @@ one); nested folders such as `src/routes/products/docs` are fine.
 | `npm run dev`          | Run with reload; new folders become endpoints |
 | `npx sabit add <name>` | Create a resource (`--no-item` skips `[id]`)  |
 | `npx sabit setup`      | Add a database, auth, services or Docker      |
-| `npx sabit watch`      | Only the folder watching, without a server    |
 | `npx sabit routes`     | List every endpoint                           |
 | `npx sabit generate`   | Rewrite `src/sabit.route.ts`                  |
 | `npm run build`        | Compile for production (`npm start` runs it)  |
 
 With a database (`npx sabit setup database`), `npm run dev` also keeps it in
-step with your schema: change `prisma/schema.prisma` or `src/db/schema.ts` and
+step with your schema: change `prisma/schema.prisma` or `src/lib/db/schema.ts` and
 it writes a migration named after the change (`init`, `create_posts`,
 `add_nickname_to_users`) into `prisma/migrations/` or `drizzle/`, then applies
 it. Commit those files with the schema.

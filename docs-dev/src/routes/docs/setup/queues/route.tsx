@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+
 import { C, Callout, Code, DocLink, H2, Table } from "@/components/doc";
 import { DocPage } from "@/components/doc-page";
 
@@ -53,13 +54,16 @@ export async function enqueueWelcomeEmail(userId: string) {
 }`}</Code>
 
       <H2>Use it from a route</H2>
-      <Code title="src/routes/users/api.ts" lang="ts">{`import { reply } from "@sabit/router";
+      <Code
+        title="src/routes/users/api.ts"
+        lang="ts"
+      >{`import { CreatedResponse } from "@sabit/router";
 import { enqueueWelcomeEmail } from "../../lib/queue.ts";
 
 export const POST = async ({ body }) => {
   const user = await createUser(body);
   await enqueueWelcomeEmail(user.id); // returns immediately; work runs off-request
-  return reply(201, user);
+  return new CreatedResponse(user);
 };`}</Code>
 
       <Callout type="warning">

@@ -1,7 +1,9 @@
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+
 import { afterAll, describe, expect, it } from "vitest";
+
 import { loadRoutes, scanRoutes } from "../src/fs/index.ts";
 import {
   createMatcher,
@@ -16,6 +18,7 @@ const routesDir = new URL("./fixtures/app/routes", import.meta.url);
 describe("scanRoutes", () => {
   it("finds routes and middleware, skipping private, test and declaration files", async () => {
     const { routes, middleware } = await scanRoutes(routesDir);
+
     expect(routes).toEqual([
       "(protected)/dashboard.ts",
       "(public)/signup.ts",
@@ -51,6 +54,7 @@ describe("scanRoutes", () => {
 describe("loadRoutes", () => {
   it("loads the fixture app and maps every file to its URL pattern", async () => {
     const routes = await loadRoutes(routesDir);
+
     expect(routes.map((r) => [r.pattern, r.methods.join(",")])).toEqual([
       ["/", "GET"],
       ["/admin/users", "GET"],
@@ -76,6 +80,7 @@ describe("loadRoutes", () => {
     const match = createMatcher(routes);
     const call = async (path: string, init: Partial<Parameters<typeof makeContext>[1]> = {}) => {
       const found = match(path);
+
       if (!found) throw new Error(`no route for ${path}`);
       const ctx: RouteContext = makeContext(found.route.pattern, {
         url: path,
@@ -83,6 +88,7 @@ describe("loadRoutes", () => {
         ...init,
       });
       const outcome = await executeRoute(found.route, ctx.method, ctx);
+
       return { status: outcome.status, body: JSON.parse((await readBody(outcome.body)) ?? "null") };
     };
 
@@ -105,18 +111,23 @@ describe("loadRoutes", () => {
     const dirs: string[] = [];
     const makeRoutes = async (files: Record<string, string>) => {
       const dir = await mkdtemp(join(tmpdir(), "sabit-routes-"));
+
       dirs.push(dir);
+
       for (const [file, content] of Object.entries(files)) {
         await mkdir(join(dir, file, ".."), { recursive: true });
         await writeFile(join(dir, file), content);
       }
+
       return dir;
     };
+
     afterAll(() => Promise.all(dirs.map((d) => rm(d, { recursive: true, force: true }))));
 
     it("loads plain JavaScript route files", async () => {
       const dir = await makeRoutes({ "ping.mjs": "export const GET = () => 'pong';" });
       const [route] = await loadRoutes(dir);
+
       expect(route?.pattern).toBe("/ping");
     });
 
@@ -127,6 +138,7 @@ describe("loadRoutes", () => {
         "b.mjs": "export const GET = () => {;",
       });
       const error = await loadRoutes(dir).catch((e: unknown) => e);
+
       expect(error).toBeInstanceOf(RouteDefinitionError);
       expect((error as RouteDefinitionError).problems).toEqual([
         expect.objectContaining({
@@ -139,6 +151,7 @@ describe("loadRoutes", () => {
     it("reports syntax errors with the file name", async () => {
       const dir = await makeRoutes({ "b.mjs": "export const GET = () => {;" });
       const error = (await loadRoutes(dir).catch((e: unknown) => e)) as RouteDefinitionError;
+
       expect(error.problems[0]?.file).toBe("b.mjs");
       expect(error.problems[0]?.message).toMatch(/^failed to load:/);
       expect(error.cause).toBeInstanceOf(Error);

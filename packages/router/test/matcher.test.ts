@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+
 import {
   compileRoutes,
   createContext,
@@ -27,6 +28,7 @@ describe("createMatcher", () => {
   );
   const resolve = (path: string) => {
     const m = match(path);
+
     return m && { pattern: m.route.pattern, params: m.params };
   };
 
@@ -108,12 +110,14 @@ describe("params and query normalization", () => {
       raw: { framework: "test" },
     };
     const relative = createContext(route, { ...init, url: "/search?q=x" });
+
     expect([relative.path, relative.query, relative.route]).toEqual([
       "/search",
       { q: "x" },
       "/search",
     ]);
     const absolute = createContext(route, { ...init, url: "https://example.com/search?q=y" });
+
     expect(absolute.query).toEqual({ q: "y" });
   });
 });

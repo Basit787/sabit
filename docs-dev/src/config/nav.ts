@@ -52,9 +52,20 @@ export const nav: NavSection[] = [
         description: "schema.ts checks request bodies with a Mongoose-style schema.",
       },
       {
+        title: "Database & models",
+        slug: "database",
+        description:
+          "Change a model, migrate, and use it in routes, following the /products example.",
+      },
+      {
         title: "Auth & secured routes",
         slug: "auth-secured-routes",
         description: "Role-based access in one line per route with src/middleware.ts.",
+      },
+      {
+        title: "Middleware & roles",
+        slug: "middleware",
+        description: "How middleware runs, how to assign roles, and how to make a route secure.",
       },
       {
         title: "API docs (/docs)",
@@ -142,6 +153,7 @@ export function siblingItems(slug: string): {
   next: NavItem | undefined;
 } {
   const index = navItems.findIndex((item) => item.slug === slug);
+
   return {
     prev: index > 0 ? navItems[index - 1] : undefined,
     next: index >= 0 && index < navItems.length - 1 ? navItems[index + 1] : undefined,

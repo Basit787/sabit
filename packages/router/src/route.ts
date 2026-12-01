@@ -29,6 +29,29 @@ export type ContextFor<
   OutputOf<S, "body", unknown>
 >;
 
+/*
+ * The body a route's method receives, typed from its schema.ts default export \`S\`: a defineSchemas map
+ * (each endpoint and method its own schema) or one schema for the folder (POST and PUT in full, PATCH
+ * partial). \`unknown\` for anything else. The generated route tree uses it for \`Context\`.
+ */
+export type SchemaBody<S, P extends string, M extends string> = S extends {
+  readonly "~routes": infer Routes;
+}
+  ? P extends keyof Routes
+    ? M extends keyof Routes[P]
+      ? Routes[P][M] extends StandardSchemaV1
+        ? InferOutput<Routes[P][M]>
+        : unknown
+      : unknown
+    : unknown
+  : S extends StandardSchemaV1
+    ? M extends "POST" | "PUT"
+      ? InferOutput<S>
+      : M extends "PATCH"
+        ? Partial<InferOutput<S>>
+        : unknown
+    : unknown;
+
 export interface HandlerMeta {
   readonly pattern: string;
   readonly schemas: RouteSchemas | undefined;
@@ -65,6 +88,7 @@ export function createRoute<const P extends string>(pattern: P): RouteBuilder<P>
   if (!pattern.startsWith("/")) {
     throw new TypeError(`createRoute() pattern must start with "/", got "${pattern}"`);
   }
+
   if (pattern !== "/") parseRoutePath(pattern.slice(1), `createRoute("${pattern}")`);
 
   const handle = (
@@ -75,7 +99,9 @@ export function createRoute<const P extends string>(pattern: P): RouteBuilder<P>
     const fn = maybeHandler ?? (schemasOrHandler as (ctx: RouteContext) => unknown);
     const handler = async (ctx: RouteContext) =>
       fn(schemas ? await validateContext(ctx, schemas) : ctx);
+
     Object.defineProperty(handler, HANDLER_META, { value: { pattern, schemas } });
+
     return handler;
   };
 
@@ -85,11 +111,13 @@ export function createRoute<const P extends string>(pattern: P): RouteBuilder<P>
 // Copies createRoute() metadata to a wrapper, so the pattern check still applies.
 export function copyHandlerMeta(from: unknown, to: object): void {
   const meta = getHandlerMeta(from);
+
   if (meta) Object.defineProperty(to, HANDLER_META, { value: meta });
 }
 
 export function getHandlerMeta(handler: unknown): HandlerMeta | undefined {
   if (typeof handler !== "function") return undefined;
+
   return (handler as unknown as Record<PropertyKey, HandlerMeta | undefined>)[HANDLER_META];
 }
 
@@ -107,8 +135,10 @@ async function validateContext(ctx: RouteContext, schemas: RouteSchemas): Promis
 
   for (const part of PARTS) {
     const schema = schemas[part];
+
     if (!schema) continue;
     const result = await schema["~standard"].validate(ctx[part]);
+
     if (result.issues) {
       for (const issue of result.issues) issues.push(toIssue(part, issue));
     } else {
@@ -119,13 +149,16 @@ async function validateContext(ctx: RouteContext, schemas: RouteSchemas): Promis
   if (issues.length > 0) {
     throw new HttpError(400, "Validation failed", { details: { issues } });
   }
+
   return { ...ctx, ...validated } as RouteContext;
 }
 
 function toIssue(part: ValidationIssue["in"], issue: StandardSchemaV1Issue): ValidationIssue {
   const path = (issue.path ?? []).map((segment) => {
     const key = typeof segment === "object" ? segment.key : segment;
+
     return typeof key === "number" ? key : String(key);
   });
+
   return { in: part, path, message: issue.message };
 }

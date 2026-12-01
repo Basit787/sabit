@@ -12,6 +12,12 @@
     "jsx": "react-jsx",
     "jsxImportSource": "hono/jsx",
     "allowImportingTsExtensions": true,
+    "paths": {
+      "@/*": [
+        "./src/*.ts",
+        "./src/*/index.ts"
+      ]
+    },
     "noEmit": true
   },
   "include": [

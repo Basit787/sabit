@@ -5,12 +5,14 @@ import { join, sep } from "node:path";
 // Whether a folder name is one the scaffolder fills (not private, not a route group).
 export function isScaffoldable(folder: string): boolean {
   const last = folder.split("/").at(-1) ?? "";
+
   return last !== "" && !last.startsWith("_") && !last.startsWith(".") && !/^\(.*\)$/.test(last);
 }
 
 async function isEmptyDirectory(path: string): Promise<boolean> {
   try {
     if (!(await stat(path)).isDirectory()) return false;
+
     return (await readdir(path)).length === 0;
   } catch {
     return false;
@@ -22,14 +24,18 @@ export async function findEmptyFolders(routesDir: string): Promise<string[]> {
   const found: string[] = [];
   const walk = async (relative: string) => {
     const entries = await readdir(join(routesDir, relative), { withFileTypes: true });
+
     if (relative !== "" && entries.length === 0 && isScaffoldable(relative)) found.push(relative);
+
     for (const entry of entries) {
       if (entry.isDirectory() && !entry.name.startsWith("_") && !entry.name.startsWith(".")) {
         await walk(relative ? `${relative}/${entry.name}` : entry.name);
       }
     }
   };
+
   await walk("");
+
   return found.sort();
 }
 
@@ -53,6 +59,7 @@ export function watchNewFolders(
   const watcher: FSWatcher = watch(routesDir, { recursive: true }, (_event, filename) => {
     if (!filename) return;
     const folder = filename.toString().split(sep).join("/");
+
     if (!isScaffoldable(folder) || folder.split("/").some((p) => p.startsWith("_"))) return;
     clearTimeout(pending.get(folder));
     pending.set(

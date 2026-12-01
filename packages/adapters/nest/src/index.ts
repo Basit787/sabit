@@ -1,4 +1,5 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
+
 import {
   All,
   type CanActivate,
@@ -94,6 +95,7 @@ export class FileRoutesModule {
       controllers: createControllers(routes, options),
     });
     const { routes } = options;
+
     return routes instanceof Promise ? routes.then(build) : build(routes);
   }
 }
@@ -122,7 +124,9 @@ export function createControllers(
   const problems: RouteProblem[] = [];
   const run = createRunner(options);
   const controllers = routes.map((route) => createController(route, options, problems, run));
+
   if (problems.length > 0) throw new RouteDefinitionError(problems);
+
   return controllers;
 }
 
@@ -155,6 +159,7 @@ function createController(
     Req()(prototype, key, 0);
     Res()(prototype, key, 1);
     const descriptor = Object.getOwnPropertyDescriptor(prototype, key) as PropertyDescriptor;
+
     decorate(prototype, key, descriptor);
   };
 
@@ -164,17 +169,20 @@ function createController(
   Controller(options.path ?? "")(FileRouteController);
 
   const guards = [...(options.guards ?? []), ...readList(route, "guards", problems)];
+
   if (guards.length > 0) UseGuards(...(guards as Guard[]))(FileRouteController);
 
   const interceptors = [
     ...(options.interceptors ?? []),
     ...readList(route, "interceptors", problems),
   ];
+
   if (interceptors.length > 0) {
     UseInterceptors(...(interceptors as Interceptor[]))(FileRouteController);
   }
 
   const metadata = route.module.metadata;
+
   if (metadata !== undefined) {
     if (typeof metadata !== "object" || metadata === null || Array.isArray(metadata)) {
       problems.push({ file: route.file, message: 'export "metadata" must be a plain object' });
@@ -190,7 +198,9 @@ function createController(
 
 function readList(route: ResolvedRoute, name: string, problems: RouteProblem[]): unknown[] {
   const value = route.module[name];
+
   if (value === undefined) return [];
+
   if (
     !Array.isArray(value) ||
     value.some((v) => typeof v !== "function" && typeof v !== "object")
@@ -199,8 +209,10 @@ function readList(route: ResolvedRoute, name: string, problems: RouteProblem[]):
       file: route.file,
       message: `export "${name}" must be an array of classes or instances`,
     });
+
     return [];
   }
+
   return value;
 }
 
@@ -217,6 +229,7 @@ async function handle(
         "use @sabit/fastify directly for Fastify.",
     );
   }
+
   const method = (req.method ?? "GET") as HttpMethod;
   const raw: NestPlatform = { framework: "nest", request: req, response: res, moduleRef };
   const ctx = createContext(route, {
@@ -228,6 +241,7 @@ async function handle(
     raw,
   });
   const client = (req as { ip?: string }).ip ?? req.socket?.remoteAddress;
+
   await writeNodeResponse(res, await run(route, method, ctx, client));
 }
 
@@ -235,9 +249,11 @@ async function handle(
 async function readBody(req: NestRequest): Promise<unknown> {
   if (req.body !== undefined) return req.body;
   const type = req.headers["content-type"] ?? "";
+
   if (type.startsWith("text/") && hasNodeBody(req) && !req.readableEnded) {
     return readNodeText(req);
   }
+
   return undefined;
 }
 
@@ -260,7 +276,9 @@ export function getNest(ctx: RouteContext): NestAccess {
   if (ctx.raw.framework !== "nest") {
     throw new Error(`getNest() called for a request handled by ${ctx.raw.framework}`);
   }
+
   const { request, response, moduleRef } = ctx.raw as NestPlatform;
+
   return {
     request,
     response,

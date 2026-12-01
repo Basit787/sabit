@@ -9,7 +9,7 @@ export default defineConfig({
   entry: [
     "src/index.ts",
     // Kysely migrations run from dist/ in production, so they are built too.
-    ...(existsSync("src/db/migrate.ts") ? ["src/db/migrate.ts", "src/db/migrations/*.ts"] : []),
+    ...(existsSync("src/lib/db/migrate.ts") ? ["src/lib/db/migrate.ts", "src/lib/db/migrations/*.ts"] : []),
   ],
   format: "esm",
   target: "node22",

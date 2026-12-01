@@ -1,4 +1,4 @@
-import { type AuthExport, ruleFor } from "./guard.ts";
+import { type AuthExport, accessRuleFor, ruleFor } from "./guard.ts";
 import type { HttpMethod } from "./methods.ts";
 import type { ComposedHandler, ResolvedRoute } from "./resolve.ts";
 import type { Segment } from "./segments.ts";
@@ -24,8 +24,6 @@ export interface OpenApiOptions {
 
 type JsonObject = Record<string, unknown>;
 
-const BODY_METHODS: readonly HttpMethod[] = ["POST", "PUT", "PATCH"];
-
 /*
  * An OpenAPI 3.1 document for the routes: paths and params from the folders, request bodies from
  * schema.ts (as JSON Schema), sign-in and roles from `access`. Built from the loaded routes, so it
@@ -36,16 +34,21 @@ export function openApiDocument(
   options: OpenApiOptions = {},
 ): JsonObject {
   const paths: Record<string, JsonObject> = {};
+
   for (const route of routes) {
     const docs = route.module.docs as RouteDocs | undefined;
+
     if (docs === false) continue;
     const item: JsonObject = {};
+
     for (const method of route.methods) {
       if (method === "HEAD" || method === "OPTIONS") continue;
       item[method.toLowerCase()] = operation(route, method, docs, options);
     }
+
     if (Object.keys(item).length > 0) paths[openApiPath(route.segments)] = item;
   }
+
   return {
     openapi: "3.1.0",
     info: { title: options.title ?? "API", version: options.version ?? "1.0.0" },
@@ -70,29 +73,39 @@ function operation(
     ...(docs?.[method] ? { summary: docs[method] } : {}),
   };
   const parameters = route.segments.flatMap((segment) => pathParameter(segment));
+
   if (parameters.length > 0) op.parameters = parameters;
 
-  const schema = route.bodySchema;
-  if (schema && BODY_METHODS.includes(method)) {
+  const schema = route.bodySchemas?.[method];
+
+  if (schema) {
     op.requestBody = {
       required: true,
-      content: { "application/json": { schema: bodySchema(schema, method) } },
+      content: { "application/json": { schema: bodySchema(schema) } },
     };
     responses["400"] = { description: "The body doesn't match schema.ts" };
   }
 
-  const rule = (route.module.auth as AuthExport | undefined) ?? options.access?.[route.pattern];
-  const required = ruleFor(rule, method);
+  const own = route.module.auth as AuthExport | undefined;
+  const required =
+    own === undefined && options.access
+      ? accessRuleFor(options.access[route.pattern], method)
+      : ruleFor(own, method);
+
   if (required !== undefined) {
     op.security = [{ bearerAuth: [] }];
     responses["401"] = { description: "Sign in first" };
+
     if (required !== true) {
       const roles = [required].flat().join(" or ");
+
       op.description = `Needs the role ${roles}.`;
       responses["403"] = { description: `Needs the role ${roles}` };
     }
   }
+
   op.responses = responses;
+
   return op;
 }
 
@@ -101,12 +114,14 @@ function openApiPath(segments: readonly Segment[]): string {
   const parts = segments.map((segment) =>
     segment.kind === "static" ? segment.value : `{${segment.name}}`,
   );
+
   return `/${parts.join("/")}`;
 }
 
 function pathParameter(segment: Segment): JsonObject[] {
   if (segment.kind === "static") return [];
   const rest = segment.kind !== "dynamic";
+
   return [
     {
       name: segment.name,
@@ -120,24 +135,25 @@ function pathParameter(segment: Segment): JsonObject[] {
 
 function firstFolder(segments: readonly Segment[]): string {
   const first = segments[0];
+
   return first?.kind === "static" ? first.value : "root";
 }
 
 /*
- * schema.ts as JSON Schema, through Standard JSON Schema (Zod 4, @sabit/schema, ...): PATCH takes the
- * partial schema when there is one; dates become date-time strings; unknown libraries give any object.
+ * A method's body schema (from schema.ts) as JSON Schema, through Standard JSON Schema (Zod 4,
+ * @sabit/schema, ...): dates become date-time strings; unknown libraries give any object.
  */
-function bodySchema(validator: StandardSchemaV1, method: HttpMethod): JsonObject {
-  const partial = (validator as { partial?: () => StandardSchemaV1 }).partial;
-  const schema =
-    method === "PATCH" && typeof partial === "function" ? partial.call(validator) : validator;
+function bodySchema(schema: StandardSchemaV1): JsonObject {
   const converter = (schema["~standard"] as { jsonSchema?: JsonSchemaConverter }).jsonSchema;
+
   if (!converter) return { type: "object" };
+
   try {
     const { $schema: _, ...json } = converter.input({
       target: "draft-2020-12",
       libraryOptions: { unrepresentable: "any", override: dateAsString },
     });
+
     return json;
   } catch {
     return { type: "object" };
@@ -195,6 +211,7 @@ export async function apiDocsPage(
     "connect-src 'self'",
     "frame-ancestors 'none'",
   ].join("; ");
+
   return new Response(html, {
     headers: { "content-type": "text/html; charset=utf-8", "content-security-policy": csp },
   });
@@ -204,6 +221,7 @@ export async function apiDocsPage(
 export function apiDocsEnabled(): boolean {
   const env = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process
     ?.env;
+
   return env?.NODE_ENV !== "production" || env?.API_DOCS === "true";
 }
 
@@ -218,9 +236,11 @@ export function apiDocsRoutes(
   let document: JsonObject | undefined;
   const spec = async () => {
     document ??= openApiDocument(routes, options);
+
     return document;
   };
   const page = () => apiDocsPage("/docs/openapi.json", { title: options.title ?? "API docs" });
+
   return [builtIn(["docs"], page), builtIn(["docs", "openapi.json"], spec)];
 }
 

@@ -20,6 +20,7 @@ export function formatPaths(
   dialect: PathDialect,
 ): string[] {
   const parts: string[] = [];
+
   for (const segment of route.segments) {
     switch (segment.kind) {
       case "static":
@@ -35,6 +36,7 @@ export function formatPaths(
         return [join(parts), join([...parts, dialect.catchAll(segment.name)])];
     }
   }
+
   return [join(parts)];
 }
 

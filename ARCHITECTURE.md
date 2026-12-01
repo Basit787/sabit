@@ -59,7 +59,7 @@ examples/*               (empty) projects created with `sabit init` for local te
 - **Subpath exports instead of more packages.** `@sabit/router` has
   separate entry points so that runtime code never pulls in Node-only code:
   - `@sabit/router` — runtime: types, `createRoute`, `defineMiddleware`,
-    `HttpError`, `reply`, `executeRoute`, route compilation and matching. Uses
+    `HttpError`, `HttpResponse` (and `reply()`), `executeRoute`, route compilation and matching. Uses
     only web-standard globals, so it runs on Node, Bun, Deno and Workers.
   - `@sabit/router/fs` — Node-only: discovers and imports route files from
     disk.
@@ -189,13 +189,13 @@ interface RouteContext<Params, Query, Body> {
 
 Return values are normalized identically by every adapter:
 
-| Handler returns                 | Response                                       |
-| ------------------------------- | ---------------------------------------------- |
-| `undefined`                     | `204` with empty body                          |
-| string                          | `200 text/plain; charset=utf-8`                |
-| other JSON-serializable value   | `200 application/json`                         |
-| `reply(status, body, headers?)` | given status/headers; body serialized as above |
-| web `Response`                  | passed through unchanged                       |
+| Handler returns                                                  | Response                                       |
+| ---------------------------------------------------------------- | ---------------------------------------------- |
+| `undefined`                                                      | `204` with empty body                          |
+| string                                                           | `200 text/plain; charset=utf-8`                |
+| other JSON-serializable value                                    | `200 application/json`                         |
+| `new HttpResponse(status, body, headers?)`, `CreatedResponse`, … | given status/headers; body serialized as above |
+| web `Response`                                                   | passed through unchanged                       |
 
 Errors: `throw new HttpError(404, "User not found")` produces a JSON error
 response `{ "error": { "status": 404, "message": "User not found" } }` on every

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+
 import { parseRoutePath, RouteDefinitionError, tryParseRoutePath } from "../src/index.ts";
 
 describe("parseRoutePath", () => {
@@ -24,6 +25,7 @@ describe("parseRoutePath", () => {
     ["~me", "/~me", []],
   ])("%s -> %s", (input, pattern, groups) => {
     const parsed = parseRoutePath(input);
+
     expect(parsed.pattern).toBe(pattern);
     expect(parsed.groups).toEqual(groups);
   });
@@ -66,6 +68,7 @@ describe("parseRoutePath", () => {
 
   it("reports every problem in a path at once", () => {
     const result = tryParseRoutePath("bad:/[1]/[...x]/y", "bad.ts");
+
     expect(result.ok).toBe(false);
     if (result.ok) return;
     expect(result.problems).toHaveLength(3);
@@ -79,6 +82,7 @@ describe("parseRoutePath", () => {
     } catch (error) {
       expect(error).toBeInstanceOf(RouteDefinitionError);
       const problem = (error as RouteDefinitionError).problems[0];
+
       expect(problem?.file).toBe("user-[id].ts");
       expect(problem?.hint).toMatch(/whole file or folder name/);
     }

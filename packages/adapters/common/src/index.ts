@@ -43,20 +43,26 @@ export function createRateLimiter(
   const windowMs = options.windowMs ?? 60_000;
   const hits = new Map<string, { count: number; resetAt: number }>();
   let sweepAt = Date.now() + windowMs;
+
   return (key) => {
     const now = Date.now();
+
     if (now >= sweepAt) {
       for (const [k, entry] of hits) if (entry.resetAt <= now) hits.delete(k);
       sweepAt = now + windowMs;
     }
+
     let entry = hits.get(key);
+
     if (!entry || entry.resetAt <= now) {
       entry = { count: 0, resetAt: now + windowMs };
       hits.set(key, entry);
     }
+
     entry.count++;
     if (entry.count <= max) return undefined;
     const retryAfter = Math.max(1, Math.ceil((entry.resetAt - now) / 1000));
+
     return new HttpError(429, "Too Many Requests", {
       headers: { "retry-after": String(retryAfter) },
     });
@@ -79,14 +85,18 @@ export type RouteRunner = (
 export function createRunner(options: SecurityOptions = {}): RouteRunner {
   const limit = options.rateLimit === false ? undefined : createRateLimiter(options.rateLimit);
   const onError = options.onError ?? ((error: unknown) => console.error(error));
+
   return async (route, method, ctx, client) => {
     const limited = limit?.(client ?? "unknown");
+
     if (limited) return errorOutcome(limited);
+
     try {
       return await executeRoute(route, method, ctx);
     } catch (error) {
       if (isHttpError(error)) return errorOutcome(error);
       onError(error, ctx);
+
       return errorOutcome(new HttpError(500, "Internal Server Error"));
     }
   };
@@ -105,22 +115,29 @@ export async function readTextWithLimit(
   const reader = stream.getReader();
   const chunks: Uint8Array[] = [];
   let size = 0;
+
   for (;;) {
     const { done, value } = await reader.read();
+
     if (done) break;
     size += value.byteLength;
+
     if (size > limit) {
       await reader.cancel();
       throw tooLarge(limit);
     }
+
     chunks.push(value);
   }
+
   const bytes = new Uint8Array(size);
   let offset = 0;
+
   for (const chunk of chunks) {
     bytes.set(chunk, offset);
     offset += chunk.byteLength;
   }
+
   return new TextDecoder().decode(bytes);
 }
 
@@ -140,12 +157,15 @@ export function corsOrigin(
     .split(",")
     .map((origin) => origin.trim())
     .filter(Boolean);
+
   if (origins.length > 0) return origins;
+
   if (env.NODE_ENV === "production") {
     throw new Error(
       "Set CORS_ORIGIN to the origins allowed to call this API (comma-separated). " +
         "Allowing every origin is only for development.",
     );
   }
+
   return "*";
 }

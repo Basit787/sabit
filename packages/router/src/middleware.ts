@@ -32,6 +32,7 @@ export function composeMiddleware(
       if (index <= lastIndex) {
         throw new Error("next() was called more than once in the same middleware");
       }
+
       lastIndex = index;
 
       if (index === middleware.length) return handler(ctx);
@@ -42,8 +43,10 @@ export function composeMiddleware(
       const result = await current(ctx, async () => {
         calledNext = true;
         downstream = await dispatch(index + 1);
+
         return downstream;
       });
+
       if (result !== undefined) return result;
       if (calledNext) return downstream;
       throw new Error(
@@ -67,6 +70,7 @@ interface WrappedHandler {
 // What {@link withMiddleware} wrapped, so the router can validate inside it.
 export function getWrappedHandler(handler: unknown): WrappedHandler | undefined {
   if (typeof handler !== "function") return undefined;
+
   return (handler as unknown as Record<PropertyKey, WrappedHandler | undefined>)[WRAPPED];
 }
 
@@ -80,8 +84,10 @@ export function withMiddleware(
   return (handler) => {
     const run = composeMiddleware(middleware, handler as unknown as (ctx: RouteContext) => unknown);
     const wrapped = (ctx: RouteContext) => run(ctx);
+
     copyHandlerMeta(handler, wrapped);
     Object.defineProperty(wrapped, WRAPPED, { value: { middleware, handler } });
+
     return wrapped as unknown as typeof handler;
   };
 }

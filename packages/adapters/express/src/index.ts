@@ -52,14 +52,18 @@ export function createRouter(
 
   for (const route of routes) {
     const handler = createHandler(route, run);
+
     for (const path of formatPaths(route, expressDialect)) {
       const expressRoute = router.route(path);
+
       for (const method of route.methods) {
         expressRoute[lower(method)](...parsers, handler);
       }
+
       expressRoute.all(handler);
     }
   }
+
   return router;
 }
 
@@ -76,6 +80,7 @@ function createHandler(route: ResolvedRoute, run: RouteRunner): RequestHandler {
         body: req.body,
         raw,
       });
+
       await writeNodeResponse(res, await run(route, method, ctx, req.ip));
     } catch (error) {
       next(error);
@@ -90,23 +95,32 @@ function parseBody(limit: string | number = "100kb"): RequestHandler {
     express.urlencoded({ extended: false, limit }),
     express.text({ type: "text/*", limit }),
   ];
+
   return (req, res, next) => {
     let index = 0;
     const run = (error?: unknown): void => {
       if (error) {
         const status = (error as { status?: unknown }).status;
+
         if (typeof status === "number" && status >= 400 && status < 500) {
           const message = status === 400 ? "Malformed request body" : (error as Error).message;
+
           writeNodeResponse(res, errorOutcome(new HttpError(status, message))).catch(next);
+
           return;
         }
+
         next(error);
+
         return;
       }
+
       const parser = parsers[index++];
+
       if (parser) parser(req, res, run);
       else next();
     };
+
     run();
   };
 }
@@ -123,7 +137,9 @@ export function getExpress(ctx: RouteContext): { req: Request; res: Response } {
   if (ctx.raw.framework !== "express") {
     throw new Error(`getExpress() called for a request handled by ${ctx.raw.framework}`);
   }
+
   const { req, res } = ctx.raw as ExpressPlatform;
+
   return { req, res };
 }
 

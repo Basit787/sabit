@@ -26,7 +26,18 @@
     "express",
     "hono",
     "fastify",
-    "nestjs"
+    "nestjs",
+    "backend-file-based-routing",
+    "file-routing",
+    "filesystem-routing",
+    "fs-routing",
+    "directory-routing",
+    "api-routes",
+    "rest-api",
+    "routing",
+    "nodejs",
+    "typescript",
+    "framework-agnostic"
   ],
   "exports": {
     ".": {

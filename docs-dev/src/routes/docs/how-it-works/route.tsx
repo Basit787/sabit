@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+
 import { C, Callout, Code, DocLink, H2 } from "@/components/doc";
 import { DocPage } from "@/components/doc-page";
 
@@ -62,8 +63,9 @@ app.listen(3000);`}</Code>
         <li>
           <strong>Shape the response.</strong> Whatever you return is sent as JSON with <C>200</C>
           {";"}
-          returning nothing sends <C>204</C>; <C>reply(status, body)</C> sets a custom status;
-          throwing <C>HttpError(code, message)</C> sends that error.
+          returning nothing sends <C>204</C>; <C>new CreatedResponse(body)</C> (or{" "}
+          <C>HttpResponse(status, body)</C>) sets another status; throwing{" "}
+          <C>HttpError(code, message)</C> sends that error.
         </li>
       </ol>
 

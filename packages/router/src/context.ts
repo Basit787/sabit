@@ -85,6 +85,7 @@ export function createContext(
   catchAllKey?: CatchAllKey,
 ): RouteContext {
   const url = new URL(init.url, "http://localhost");
+
   return {
     method: init.method,
     path: url.pathname,
@@ -109,12 +110,14 @@ export function normalizeParams(
   catchAllKey: CatchAllKey = (name) => name,
 ): Params {
   const params: Params = {};
+
   for (const segment of segments) {
     switch (segment.kind) {
       case "static":
         break;
       case "dynamic": {
         const value = raw[segment.name];
+
         params[segment.name] = Array.isArray(value) ? value.join("/") : ((value as string) ?? "");
         break;
       }
@@ -124,21 +127,26 @@ export function normalizeParams(
         break;
     }
   }
+
   return params;
 }
 
 function splitCatchAll(value: string | readonly string[] | undefined): string[] {
   if (value === undefined) return [];
   if (Array.isArray(value)) return value.filter((part) => part !== "");
+
   return (value as string).split("/").filter((part) => part !== "");
 }
 
 export function queryFromSearchParams(searchParams: URLSearchParams): Query {
   const query: Query = {};
+
   for (const key of new Set(searchParams.keys())) {
     const values = searchParams.getAll(key);
+
     query[key] = values.length === 1 ? (values[0] as string) : values;
   }
+
   return query;
 }
 
@@ -147,13 +155,16 @@ export function headersFromRecord(
   record: Readonly<Record<string, string | readonly string[] | number | undefined>>,
 ): Headers {
   const headers = new Headers();
+
   for (const [name, value] of Object.entries(record)) {
     if (value === undefined) continue;
+
     if (Array.isArray(value)) {
       for (const item of value) headers.append(name, item);
     } else {
       headers.set(name, String(value));
     }
   }
+
   return headers;
 }

@@ -17,7 +17,7 @@ The rules (`W1`, `W11`, `W12`) remove #4 and #5. #1 and #2 depend on how you ask
 | Instead of | Say |
 | --- | --- |
 | "fix catch-all routes on Fastify" | "in `packages/adapters/fastify/src/index.ts`, the catch-all key is wrong" |
-| "change what `sabit add` generates" | "in `packages/cli/src/templates.ts` `controllerFile`, return 200 on delete" |
+| "change what `sabit add` generates" | "in `packages/cli/src/templates/routes.ts` `collectionRoute`, return 200 on delete" |
 | "the Nest starter is broken" | "`packages/cli/templates/nest/src/app.module.ts` — wrong import → `./sabit.route.js`" |
 
 A line number or symbol (`executeRoute`, `planScaffold`) turns a search into

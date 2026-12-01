@@ -1,6 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
+
 import { C, Code, H2 } from "@/components/doc";
 import { DocPage } from "@/components/doc-page";
+import { ProjectGuide } from "@/components/project-guide";
 
 function Content() {
   return (
@@ -43,6 +45,8 @@ export const GET = (ctx) => {
   const { req, res } = getExpress(ctx);
   // ...use Express directly
 };`}</Code>
+
+      <ProjectGuide framework="express" />
     </>
   );
 }

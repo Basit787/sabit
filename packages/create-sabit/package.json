@@ -25,7 +25,26 @@
     "express",
     "hono",
     "fastify",
-    "nestjs"
+    "nestjs",
+    "file-based-routing",
+    "backend-file-based-routing",
+    "file-routing",
+    "filesystem-routing",
+    "fs-routing",
+    "directory-routing",
+    "api-routes",
+    "rest-api",
+    "routing",
+    "router",
+    "backend",
+    "nodejs",
+    "typescript",
+    "cli",
+    "starter",
+    "boilerplate",
+    "template",
+    "create-app",
+    "backend-starter"
   ],
   "bin": {
     "create-sabit": "./dist/index.js"

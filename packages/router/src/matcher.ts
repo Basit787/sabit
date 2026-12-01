@@ -24,11 +24,15 @@ export function createMatcher<R extends MatchableRoute>(
 
   return (pathname) => {
     const parts = decodeParts(pathname);
+
     if (!parts) return null;
+
     for (const route of ordered) {
       const params = matchSegments(route.segments, parts);
+
       if (params) return { route, params };
     }
+
     return null;
   };
 }
@@ -46,9 +50,11 @@ function decodeParts(pathname: string): string[] | null {
 
 function matchSegments(segments: readonly Segment[], parts: readonly string[]): Params | null {
   const params: Params = {};
+
   for (let i = 0; i < segments.length; i++) {
     const segment = segments[i] as Segment;
     const part = parts[i];
+
     switch (segment.kind) {
       case "static":
         if (part !== segment.value) return null;
@@ -60,11 +66,14 @@ function matchSegments(segments: readonly Segment[], parts: readonly string[]): 
       case "catchAll":
         if (part === undefined) return null;
         params[segment.name] = parts.slice(i);
+
         return params;
       case "optionalCatchAll":
         params[segment.name] = parts.slice(i);
+
         return params;
     }
   }
+
   return parts.length === segments.length ? params : null;
 }

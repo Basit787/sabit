@@ -1,5 +1,6 @@
 import { ChevronRight, House } from "lucide-react";
 import { type ReactNode, useEffect } from "react";
+
 import { RouteLink } from "@/components/doc";
 import { DocsPager } from "@/components/docs-pager";
 import { Toc } from "@/components/toc";

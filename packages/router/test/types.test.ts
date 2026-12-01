@@ -4,6 +4,7 @@
  */
 import { describe, expectTypeOf, it } from "vitest";
 import { z } from "zod";
+
 import {
   createRoute,
   type Params,
@@ -43,6 +44,7 @@ describe("RouteContext assignability", () => {
   it("lets route-specific contexts flow into general helpers", () => {
     const helper = (ctx: RouteContext) => ctx.route;
     const typed = {} as RouteContext<"/users/[id]", { page: string }, { name: string }>;
+
     expectTypeOf(helper).parameter(0).toExtend<RouteContext>();
     helper(typed);
   });
@@ -80,6 +82,7 @@ describe("createRoute", () => {
 
   it("preserves the handler's result type", () => {
     const handler = createRoute("/").handle(() => ({ ok: true as const }));
+
     expectTypeOf(handler).returns.resolves.toEqualTypeOf<{ ok: true }>();
   });
 });

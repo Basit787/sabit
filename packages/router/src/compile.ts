@@ -36,13 +36,17 @@ export function compileRoutes(files: RouteFiles): CompiledRoute[] {
   const schemaByDir = byDirectory(files.schemas ?? [], "schema", problems);
 
   const routes: CompiledRoute[] = [];
+
   for (const file of files.routes) {
     const parsed = tryParseRoutePath(stripExtension(file), file);
+
     if (!parsed.ok) {
       problems.push(...parsed.problems);
       continue;
     }
+
     const { segments, groups, pattern } = parsed.value;
+
     routes.push({
       file,
       pattern,
@@ -57,6 +61,7 @@ export function compileRoutes(files: RouteFiles): CompiledRoute[] {
   problems.push(...findConflicts(routes));
 
   if (problems.length > 0) throw new RouteDefinitionError(problems);
+
   return routes.sort(compareRoutes);
 }
 
@@ -66,9 +71,11 @@ function byDirectory(
   problems: RouteProblem[],
 ): Map<string, string> {
   const byDir = new Map<string, string>();
+
   for (const file of files) {
     const dir = dirnameOf(file);
     const existing = byDir.get(dir);
+
     if (existing) {
       problems.push({
         file,
@@ -77,27 +84,35 @@ function byDirectory(
       });
       continue;
     }
+
     byDir.set(dir, file);
   }
+
   return byDir;
 }
 
 function nearest(file: string, schemaByDir: ReadonlyMap<string, string>): { schema?: string } {
   const parts = dirnameOf(file).split("/").filter(Boolean);
+
   for (let depth = parts.length; depth >= 0; depth--) {
     const schema = schemaByDir.get(parts.slice(0, depth).join("/"));
+
     if (schema) return { schema };
   }
+
   return {};
 }
 
 function middlewareChain(file: string, middlewareByDir: ReadonlyMap<string, string>): string[] {
   const chain: string[] = [];
   const parts = dirnameOf(file).split("/").filter(Boolean);
+
   for (let depth = 0; depth <= parts.length; depth++) {
     const middleware = middlewareByDir.get(parts.slice(0, depth).join("/"));
+
     if (middleware) chain.push(middleware);
   }
+
   return chain;
 }
 
@@ -112,12 +127,15 @@ function findConflicts(routes: readonly CompiledRoute[]): RouteProblem[] {
   for (const route of routes) {
     for (const key of shapeKeys(route.segments)) {
       const owner = owners.get(key);
+
       if (!owner) {
         owners.set(key, route);
         continue;
       }
+
       if (owner === route) continue;
       const shown = key === "" ? "/" : key;
+
       problems.push({
         file: route.file,
         message: `conflicts with ${owner.file}: both handle ${shown}`,
@@ -126,6 +144,7 @@ function findConflicts(routes: readonly CompiledRoute[]): RouteProblem[] {
       break;
     }
   }
+
   return problems;
 }
 
@@ -133,15 +152,19 @@ function conflictHint(a: CompiledRoute, b: CompiledRoute): string {
   if (a.pattern === b.pattern) {
     return "remove or rename one of the files (route groups don't change the URL)";
   }
+
   const optional = [a, b].find((r) => r.segments.at(-1)?.kind === "optionalCatchAll");
+
   if (optional) {
     return `${optional.file} is an optional catch-all, which also matches its parent path; make it required ([...name]) or remove the other route`;
   }
+
   return "routes that differ only in param names or letter case can't be told apart; merge them";
 }
 
 function shapeKeys(segments: readonly Segment[]): string[] {
   let base = "";
+
   for (const segment of segments) {
     switch (segment.kind) {
       case "static":
@@ -156,6 +179,7 @@ function shapeKeys(segments: readonly Segment[]): string[] {
         return [base, `${base}/*`];
     }
   }
+
   return [base];
 }
 
@@ -175,15 +199,20 @@ export function compareRoutes(
   b: Pick<CompiledRoute, "segments" | "pattern">,
 ): number {
   const length = Math.max(a.segments.length, b.segments.length);
+
   for (let i = 0; i < length; i++) {
     const sa = a.segments[i];
     const sb = b.segments[i];
+
     if (!sa || !sb) return sa ? 1 : -1;
     const rank = RANK[sa.kind] - RANK[sb.kind];
+
     if (rank !== 0) return rank;
+
     if (sa.kind === "static" && sb.kind === "static" && sa.value !== sb.value) {
       return sa.value < sb.value ? -1 : 1;
     }
   }
+
   return a.pattern < b.pattern ? -1 : a.pattern > b.pattern ? 1 : 0;
 }

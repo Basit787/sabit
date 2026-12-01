@@ -24,7 +24,21 @@
     "schema",
     "validation",
     "zod",
-    "mongoose"
+    "mongoose",
+    "file-based-routing",
+    "backend-file-based-routing",
+    "file-routing",
+    "filesystem-routing",
+    "fs-routing",
+    "directory-routing",
+    "api-routes",
+    "rest-api",
+    "routing",
+    "router",
+    "backend",
+    "nodejs",
+    "typescript",
+    "request-validation"
   ],
   "exports": {
     ".": {

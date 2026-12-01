@@ -15,10 +15,12 @@ import { Route as DocsIndexRouteImport } from './routes/docs/index'
 import { Route as DocsApiDocsRouteRouteImport } from './routes/docs/api-docs/route'
 import { Route as DocsAuthSecuredRoutesRouteRouteImport } from './routes/docs/auth-secured-routes/route'
 import { Route as DocsCliRouteRouteImport } from './routes/docs/cli/route'
+import { Route as DocsDatabaseRouteRouteImport } from './routes/docs/database/route'
 import { Route as DocsFileBasedRoutingRouteRouteImport } from './routes/docs/file-based-routing/route'
 import { Route as DocsGettingStartedRouteRouteImport } from './routes/docs/getting-started/route'
 import { Route as DocsHowItWorksRouteRouteImport } from './routes/docs/how-it-works/route'
 import { Route as DocsIntroductionRouteRouteImport } from './routes/docs/introduction/route'
+import { Route as DocsMiddlewareRouteRouteImport } from './routes/docs/middleware/route'
 import { Route as DocsPackagesRouteRouteImport } from './routes/docs/packages/route'
 import { Route as DocsValidationRouteRouteImport } from './routes/docs/validation/route'
 import { Route as DocsWritingEndpointsRouteRouteImport } from './routes/docs/writing-endpoints/route'
@@ -61,6 +63,11 @@ const DocsCliRouteRoute = DocsCliRouteRouteImport.update({
   path: '/cli',
   getParentRoute: () => DocsRouteRoute,
 } as any)
+const DocsDatabaseRouteRoute = DocsDatabaseRouteRouteImport.update({
+  id: '/database',
+  path: '/database',
+  getParentRoute: () => DocsRouteRoute,
+} as any)
 const DocsFileBasedRoutingRouteRoute =
   DocsFileBasedRoutingRouteRouteImport.update({
     id: '/file-based-routing',
@@ -80,6 +87,11 @@ const DocsHowItWorksRouteRoute = DocsHowItWorksRouteRouteImport.update({
 const DocsIntroductionRouteRoute = DocsIntroductionRouteRouteImport.update({
   id: '/introduction',
   path: '/introduction',
+  getParentRoute: () => DocsRouteRoute,
+} as any)
+const DocsMiddlewareRouteRoute = DocsMiddlewareRouteRouteImport.update({
+  id: '/middleware',
+  path: '/middleware',
   getParentRoute: () => DocsRouteRoute,
 } as any)
 const DocsPackagesRouteRoute = DocsPackagesRouteRouteImport.update({
@@ -142,10 +154,12 @@ export interface FileRoutesByFullPath {
   '/docs/api-docs': typeof DocsApiDocsRouteRoute
   '/docs/auth-secured-routes': typeof DocsAuthSecuredRoutesRouteRoute
   '/docs/cli': typeof DocsCliRouteRoute
+  '/docs/database': typeof DocsDatabaseRouteRoute
   '/docs/file-based-routing': typeof DocsFileBasedRoutingRouteRoute
   '/docs/getting-started': typeof DocsGettingStartedRouteRoute
   '/docs/how-it-works': typeof DocsHowItWorksRouteRoute
   '/docs/introduction': typeof DocsIntroductionRouteRoute
+  '/docs/middleware': typeof DocsMiddlewareRouteRoute
   '/docs/packages': typeof DocsPackagesRouteRoute
   '/docs/validation': typeof DocsValidationRouteRoute
   '/docs/writing-endpoints': typeof DocsWritingEndpointsRouteRoute
@@ -163,10 +177,12 @@ export interface FileRoutesByTo {
   '/docs/api-docs': typeof DocsApiDocsRouteRoute
   '/docs/auth-secured-routes': typeof DocsAuthSecuredRoutesRouteRoute
   '/docs/cli': typeof DocsCliRouteRoute
+  '/docs/database': typeof DocsDatabaseRouteRoute
   '/docs/file-based-routing': typeof DocsFileBasedRoutingRouteRoute
   '/docs/getting-started': typeof DocsGettingStartedRouteRoute
   '/docs/how-it-works': typeof DocsHowItWorksRouteRoute
   '/docs/introduction': typeof DocsIntroductionRouteRoute
+  '/docs/middleware': typeof DocsMiddlewareRouteRoute
   '/docs/packages': typeof DocsPackagesRouteRoute
   '/docs/validation': typeof DocsValidationRouteRoute
   '/docs/writing-endpoints': typeof DocsWritingEndpointsRouteRoute
@@ -186,10 +202,12 @@ export interface FileRoutesById {
   '/docs/api-docs': typeof DocsApiDocsRouteRoute
   '/docs/auth-secured-routes': typeof DocsAuthSecuredRoutesRouteRoute
   '/docs/cli': typeof DocsCliRouteRoute
+  '/docs/database': typeof DocsDatabaseRouteRoute
   '/docs/file-based-routing': typeof DocsFileBasedRoutingRouteRoute
   '/docs/getting-started': typeof DocsGettingStartedRouteRoute
   '/docs/how-it-works': typeof DocsHowItWorksRouteRoute
   '/docs/introduction': typeof DocsIntroductionRouteRoute
+  '/docs/middleware': typeof DocsMiddlewareRouteRoute
   '/docs/packages': typeof DocsPackagesRouteRoute
   '/docs/validation': typeof DocsValidationRouteRoute
   '/docs/writing-endpoints': typeof DocsWritingEndpointsRouteRoute
@@ -210,10 +228,12 @@ export interface FileRouteTypes {
     | '/docs/api-docs'
     | '/docs/auth-secured-routes'
     | '/docs/cli'
+    | '/docs/database'
     | '/docs/file-based-routing'
     | '/docs/getting-started'
     | '/docs/how-it-works'
     | '/docs/introduction'
+    | '/docs/middleware'
     | '/docs/packages'
     | '/docs/validation'
     | '/docs/writing-endpoints'
@@ -231,10 +251,12 @@ export interface FileRouteTypes {
     | '/docs/api-docs'
     | '/docs/auth-secured-routes'
     | '/docs/cli'
+    | '/docs/database'
     | '/docs/file-based-routing'
     | '/docs/getting-started'
     | '/docs/how-it-works'
     | '/docs/introduction'
+    | '/docs/middleware'
     | '/docs/packages'
     | '/docs/validation'
     | '/docs/writing-endpoints'
@@ -253,10 +275,12 @@ export interface FileRouteTypes {
     | '/docs/api-docs'
     | '/docs/auth-secured-routes'
     | '/docs/cli'
+    | '/docs/database'
     | '/docs/file-based-routing'
     | '/docs/getting-started'
     | '/docs/how-it-works'
     | '/docs/introduction'
+    | '/docs/middleware'
     | '/docs/packages'
     | '/docs/validation'
     | '/docs/writing-endpoints'
@@ -319,6 +343,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DocsCliRouteRouteImport
       parentRoute: typeof DocsRouteRoute
     }
+    '/docs/database': {
+      id: '/docs/database'
+      path: '/database'
+      fullPath: '/docs/database'
+      preLoaderRoute: typeof DocsDatabaseRouteRouteImport
+      parentRoute: typeof DocsRouteRoute
+    }
     '/docs/file-based-routing': {
       id: '/docs/file-based-routing'
       path: '/file-based-routing'
@@ -345,6 +376,13 @@ declare module '@tanstack/react-router' {
       path: '/introduction'
       fullPath: '/docs/introduction'
       preLoaderRoute: typeof DocsIntroductionRouteRouteImport
+      parentRoute: typeof DocsRouteRoute
+    }
+    '/docs/middleware': {
+      id: '/docs/middleware'
+      path: '/middleware'
+      fullPath: '/docs/middleware'
+      preLoaderRoute: typeof DocsMiddlewareRouteRouteImport
       parentRoute: typeof DocsRouteRoute
     }
     '/docs/packages': {
@@ -424,10 +462,12 @@ interface DocsRouteRouteChildren {
   DocsApiDocsRouteRoute: typeof DocsApiDocsRouteRoute
   DocsAuthSecuredRoutesRouteRoute: typeof DocsAuthSecuredRoutesRouteRoute
   DocsCliRouteRoute: typeof DocsCliRouteRoute
+  DocsDatabaseRouteRoute: typeof DocsDatabaseRouteRoute
   DocsFileBasedRoutingRouteRoute: typeof DocsFileBasedRoutingRouteRoute
   DocsGettingStartedRouteRoute: typeof DocsGettingStartedRouteRoute
   DocsHowItWorksRouteRoute: typeof DocsHowItWorksRouteRoute
   DocsIntroductionRouteRoute: typeof DocsIntroductionRouteRoute
+  DocsMiddlewareRouteRoute: typeof DocsMiddlewareRouteRoute
   DocsPackagesRouteRoute: typeof DocsPackagesRouteRoute
   DocsValidationRouteRoute: typeof DocsValidationRouteRoute
   DocsWritingEndpointsRouteRoute: typeof DocsWritingEndpointsRouteRoute
@@ -445,10 +485,12 @@ const DocsRouteRouteChildren: DocsRouteRouteChildren = {
   DocsApiDocsRouteRoute: DocsApiDocsRouteRoute,
   DocsAuthSecuredRoutesRouteRoute: DocsAuthSecuredRoutesRouteRoute,
   DocsCliRouteRoute: DocsCliRouteRoute,
+  DocsDatabaseRouteRoute: DocsDatabaseRouteRoute,
   DocsFileBasedRoutingRouteRoute: DocsFileBasedRoutingRouteRoute,
   DocsGettingStartedRouteRoute: DocsGettingStartedRouteRoute,
   DocsHowItWorksRouteRoute: DocsHowItWorksRouteRoute,
   DocsIntroductionRouteRoute: DocsIntroductionRouteRoute,
+  DocsMiddlewareRouteRoute: DocsMiddlewareRouteRoute,
   DocsPackagesRouteRoute: DocsPackagesRouteRoute,
   DocsValidationRouteRoute: DocsValidationRouteRoute,
   DocsWritingEndpointsRouteRoute: DocsWritingEndpointsRouteRoute,

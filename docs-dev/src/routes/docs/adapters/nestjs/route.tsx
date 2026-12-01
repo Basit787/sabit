@@ -1,6 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
+
 import { C, Callout, Code, H2, Table } from "@/components/doc";
 import { DocPage } from "@/components/doc-page";
+import { ProjectGuide } from "@/components/project-guide";
 
 function Content() {
   return (
@@ -77,7 +79,7 @@ export function GET(ctx: RouteContext) {
       <H2>Trade-off: interceptors can't replace the response body</H2>
       <p>
         sabit writes responses itself (Nest's library-specific <C>@Res()</C> mode). That's required
-        for <C>reply(201, …)</C>, <C>204</C> for <C>undefined</C>, and web <C>Response</C>{" "}
+        for <C>new CreatedResponse(…)</C>, <C>204</C> for <C>undefined</C>, and web <C>Response</C>{" "}
         passthrough. As a result, interceptors run before and after file-route handlers (logging,
         timing, headers) but can't transform the returned value — use sabit middleware to transform
         results.
@@ -88,6 +90,8 @@ export function GET(ctx: RouteContext) {
         <C>@sabit/fastify</C> directly. <C>getNest(ctx)</C> returns{" "}
         <C>{"{ request, response, moduleRef, resolve }"}</C>.
       </Callout>
+
+      <ProjectGuide framework="nest" />
     </>
   );
 }

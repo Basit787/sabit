@@ -1,4 +1,5 @@
 import type { AddressInfo } from "node:net";
+
 import {
   type CallHandler,
   type CanActivate,
@@ -13,6 +14,7 @@ import { NestFactory, Reflector } from "@nestjs/core";
 import { runConformanceSuite } from "@sabit/conformance";
 import { type ModuleSource, type RouteContext, resolveRoutes } from "@sabit/router";
 import { afterEach, describe, expect, it } from "vitest";
+
 import { createControllers, FileRoutesModule, getNest } from "../src/index.ts";
 
 /*
@@ -22,12 +24,14 @@ import { createControllers, FileRoutesModule, getNest } from "../src/index.ts";
 function moduleOf(metadata: Parameters<typeof Module>[0]): Type {
   class AppModule {}
   Module(metadata)(AppModule);
+
   return AppModule;
 }
 
 async function listen(app: INestApplication) {
   await app.listen(0, "127.0.0.1");
   const { port } = app.getHttpServer().address() as AddressInfo;
+
   return { baseUrl: `http://127.0.0.1:${port}`, close: () => app.close() };
 }
 
@@ -38,6 +42,7 @@ runConformanceSuite("nest (platform-express)", async (routes) => {
       logger: false,
     },
   );
+
   return listen(app);
 });
 
@@ -49,6 +54,7 @@ runConformanceSuite("nest (path /api, async routes)", async (routes) => {
     { logger: false },
   );
   const server = await listen(app);
+
   return { ...server, baseUrl: `${server.baseUrl}/api` };
 });
 
@@ -67,8 +73,10 @@ class RolesGuard implements CanActivate {
   }
   canActivate(context: ExecutionContext): boolean {
     const roles = this.reflector.get<string[] | undefined>("roles", context.getClass());
+
     if (!roles) return true;
     const request = context.switchToHttp().getRequest<{ headers: Record<string, string> }>();
+
     return roles.includes(request.headers["x-role"] ?? "");
   }
 }
@@ -80,17 +88,20 @@ class HeaderInterceptor implements NestInterceptor {
       .switchToHttp()
       .getResponse<{ setHeader(k: string, v: string): void }>()
       .setHeader("x-intercepted", "yes");
+
     return next.handle();
   }
 }
 
 describe("nest adapter", () => {
   let app: INestApplication | undefined;
+
   afterEach(() => app?.close());
 
   const start = async (metadata: Parameters<typeof Module>[0]) => {
     app = await NestFactory.create(moduleOf(metadata), { logger: false });
     const { baseUrl } = await listen(app);
+
     return baseUrl;
   };
 
@@ -106,6 +117,7 @@ describe("nest adapter", () => {
     const url = await start({
       imports: [FileRoutesModule.forRoot({ routes, providers: [GreetingService] })],
     });
+
     expect(await (await fetch(`${url}/greet/ada`)).text()).toBe("hello ada");
   });
 
@@ -121,6 +133,7 @@ describe("nest adapter", () => {
     });
 
     const denied = await fetch(`${url}/admin`);
+
     expect(denied.status).toBe(403);
     expect(await denied.json()).toMatchObject({ statusCode: 403 });
 
@@ -137,14 +150,17 @@ describe("nest adapter", () => {
       ],
     });
     const url = await start({ imports: [FileRoutesModule.forRoot({ routes })] });
+
     expect((await fetch(`${url}/locked`)).status).toBe(403);
     const traced = await fetch(`${url}/traced`);
+
     expect(traced.headers.get("x-intercepted")).toBe("yes");
     expect(await traced.json()).toEqual({ ok: true });
   });
 
   it("names generated controllers after their route pattern", async () => {
     const routes = await resolveRoutes({ routes: [source("users/[id].ts", { GET: () => 1 })] });
+
     expect(createControllers(routes).map((c) => c.name)).toEqual(["FileRoute(/users/[id])"]);
   });
 
@@ -152,6 +168,7 @@ describe("nest adapter", () => {
     const routes = await resolveRoutes({
       routes: [source("bad.ts", { guards: "AuthGuard", GET: () => 1 })],
     });
+
     expect(() => createControllers(routes)).toThrow(/"guards" must be an array/);
   });
 });

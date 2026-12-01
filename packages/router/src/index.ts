@@ -28,6 +28,7 @@ export {
   checkAccess,
   forbidden,
   guard,
+  hasPermission,
   matchesPattern,
   requireUser,
   unauthorized,
@@ -51,8 +52,13 @@ export type {
 export { resolveRoutes } from "./resolve.ts";
 export type { OutcomeBody, Reply, RouteOutcome } from "./response.ts";
 export {
+  AcceptedResponse,
+  CreatedResponse,
   errorOutcome,
+  HttpResponse,
   isReply,
+  NoContentResponse,
+  OkResponse,
   outcomeFromError,
   outcomeToResponse,
   reply,
@@ -63,6 +69,7 @@ export type {
   RouteBuilder,
   RouteHandler,
   RouteSchemas,
+  SchemaBody,
   ValidationIssue,
 } from "./route.ts";
 export { createRoute } from "./route.ts";

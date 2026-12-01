@@ -8,6 +8,7 @@ import {
   ShieldCheck,
   Sparkles,
 } from "lucide-react";
+
 import { RouteLink } from "@/components/doc";
 import { GithubIcon } from "@/components/icons";
 import { Navbar } from "@/components/navbar";

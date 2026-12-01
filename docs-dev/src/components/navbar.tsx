@@ -1,5 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { Coffee, Menu, Moon, Sun } from "lucide-react";
+
 import { RouteLink } from "@/components/doc";
 import { GithubIcon } from "@/components/icons";
 import { useTheme } from "@/components/theme-provider";
@@ -8,6 +9,7 @@ import { site } from "@/config/site";
 
 function ThemeToggle() {
   const { theme, toggle } = useTheme();
+
   return (
     <Button variant="ghost" size="icon" onClick={toggle} aria-label="Toggle theme">
       {theme === "dark" ? <Sun /> : <Moon />}

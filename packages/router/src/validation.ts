@@ -7,15 +7,18 @@ import type { StandardSchemaV1 } from "./standard-schema.ts";
  */
 export async function validateBody(validator: StandardSchemaV1, body: unknown): Promise<unknown> {
   const result = await validator["~standard"].validate(body);
+
   if (!result.issues) return result.value;
   const issues = result.issues.map((issue) => ({
     in: "body" as const,
     path: (issue.path ?? []).map((p) => {
       const key = typeof p === "object" ? p.key : p;
+
       return typeof key === "number" ? key : String(key);
     }),
     message: issue.message,
   }));
+
   throw new HttpError(400, "Validation failed", { details: { issues } });
 }
 

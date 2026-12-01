@@ -1,7 +1,9 @@
 import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+
 import * as prompts from "@clack/prompts";
+
 import { refreshEnvFile, refreshRouteTree } from "../codegen.ts";
 import type { Command } from "../command.ts";
 import {
@@ -11,10 +13,11 @@ import {
   detectProject,
   type Features,
   readState,
-} from "../features.ts";
+} from "../features/index.ts";
+import { formatProject } from "../format.ts";
 import { isProduction, resolveRoutesDir, runScript } from "../project.ts";
 import { listRoutesInMiddleware } from "../route-watcher.ts";
-import type { Extra } from "../stack.ts";
+import type { Extra } from "../stack/index.ts";
 import { printSteps } from "./init.ts";
 
 const FEATURES = ["database", "auth", "redis", "bullmq", "kafka", "rabbitmq", "email", "docker"];
@@ -51,26 +54,36 @@ export const setup: Command = {
   async run({ args, flags, cwd, out, interactive }) {
     if (isProduction("setup", out)) return 1;
     const project = detectProject(cwd);
+
     if (!project) {
       out.error("No sabit project here: run this in a project made with `sabit init`.");
+
       return 1;
     }
+
     const unknown = args.find((arg) => !FEATURES.includes(arg));
+
     if (unknown) {
       out.error(`Unknown feature "${unknown}". Choose: ${FEATURES.join(", ")}`);
+
       return 1;
     }
+
     if (!interactive && args.length === 0 && !flags.db && !flags.auth && !flags.with) {
       out.error(`Name what to add (no terminal for the menu): sabit setup <${FEATURES.join("|")}>`);
+
       return 1;
     }
+
     const installed = readState(cwd)?.features ?? detectFeatures(cwd);
     const preselected = args.map((arg) => (arg === "email" ? "mailpit" : arg));
     const cancelled = (value: unknown): value is symbol => {
       if (!prompts.isCancel(value)) return false;
       prompts.cancel("Cancelled. Nothing was changed.");
+
       return true;
     };
+
     if (interactive) prompts.intro("Set up more for this project");
     const asked = await askFeatures({
       installed,
@@ -82,34 +95,44 @@ export const setup: Command = {
       out,
       cancelled,
     });
+
     if (!asked) return 1;
     const features = interactive ? asked : withDefaults(asked, preselected);
+
     if (JSON.stringify(features) === JSON.stringify(installed) && !preselected.includes("docker")) {
       out.log("Nothing to set up.");
+
       return 0;
     }
 
     const steps = await applyFeatures(project, features, out);
     const routesDir = resolveRoutesDir(cwd);
+
     await refreshRouteTree(cwd, routesDir, out, { quiet: true });
     await listRoutesInMiddleware(cwd, routesDir, out);
     await refreshEnvFile(cwd, routesDir, out);
     const middleware = readFileSync(join(cwd, "src/middleware.ts"), "utf8");
+
     if (features.auth && !middleware.includes("./auth/index")) {
       out.error(
-        '  src/middleware.ts doesn\'t use src/auth/: set ctx.state.user = await currentUser(ctx) with `import { currentUser } from "./auth/index.ts"`.',
+        '  src/middleware.ts doesn\'t use src/lib/auth/: set ctx.state.user = await currentUser(ctx) with `import { currentUser } from "./lib/auth/index.ts"`.',
       );
     }
 
     let failed = false;
+
     if (flags["no-install"] !== true) {
       out.log("");
       out.log(`Installing dependencies with ${project.pm}...`);
       failed =
         spawnSync(`${project.pm} install`, { cwd, stdio: "inherit", shell: true }).status !== 0;
+
       if (failed)
         out.error(`\nInstalling failed; fix the error above, then run \`${project.pm} install\`.`);
     }
+
+    // What sabit wrote, formatted the way this project formats (Prettier, or Biome).
+    if (!failed) formatProject(cwd);
     printSteps(
       [
         ...(flags["no-install"] === true || failed
@@ -121,6 +144,7 @@ export const setup: Command = {
       project.pm,
       out,
     );
+
     return failed ? 1 : 0;
   },
 };
@@ -131,6 +155,7 @@ export const setup: Command = {
  */
 function withDefaults(features: Features, picked: readonly string[]): Features {
   const extras = picked.filter((p) => !["database", "auth", "docker"].includes(p)) as Extra[];
+
   return {
     ...features,
     extras: [...new Set([...features.extras, ...extras])],

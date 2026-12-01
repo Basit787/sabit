@@ -23,7 +23,21 @@
     "sabit",
     "router",
     "file-based-routing",
-    "nest"
+    "nest",
+    "backend-file-based-routing",
+    "file-routing",
+    "filesystem-routing",
+    "fs-routing",
+    "directory-routing",
+    "api-routes",
+    "rest-api",
+    "routing",
+    "backend",
+    "nodejs",
+    "typescript",
+    "nestjs",
+    "nestjs-routing",
+    "controllers"
   ],
   "exports": {
     ".": {

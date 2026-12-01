@@ -1,5 +1,6 @@
 import type { Server } from "node:http";
 import type { AddressInfo } from "node:net";
+
 import { runConformanceSuite } from "@sabit/conformance";
 import {
   HttpError,
@@ -10,6 +11,7 @@ import {
 } from "@sabit/router";
 import express from "express";
 import { afterEach, describe, expect, it } from "vitest";
+
 import { createRouter, getExpress } from "../src/index.ts";
 
 async function listen(
@@ -19,6 +21,7 @@ async function listen(
     const s = app.listen(0, "127.0.0.1", () => resolve(s));
   });
   const { port } = server.address() as AddressInfo;
+
   return {
     baseUrl: `http://127.0.0.1:${port}`,
     close: () =>
@@ -31,14 +34,18 @@ async function listen(
 
 runConformanceSuite("express", async (routes) => {
   const app = express();
+
   app.use(createRouter(routes));
+
   return listen(app);
 });
 
 runConformanceSuite("express (mounted under /api)", async (routes) => {
   const app = express();
+
   app.use("/api", createRouter(routes));
   const server = await listen(app);
+
   return { ...server, baseUrl: `${server.baseUrl}/api` };
 });
 
@@ -46,14 +53,18 @@ const source = (file: string, mod: unknown): ModuleSource => ({ file, load: () =
 
 describe("express adapter", () => {
   let close: (() => Promise<void>) | undefined;
+
   afterEach(() => close?.());
 
   const start = async (routes: ResolvedRoute[], setup?: (app: express.Express) => void) => {
     const app = express();
+
     setup?.(app);
     app.use(createRouter(routes));
     const server = await listen(app);
+
     close = server.close;
+
     return server.baseUrl;
   };
 
@@ -62,6 +73,7 @@ describe("express adapter", () => {
       routes: [source("ip.ts", { GET: (ctx: RouteContext) => ({ ip: getExpress(ctx).req.ip }) })],
     });
     const url = await start(routes);
+
     expect(await (await fetch(`${url}/ip`)).json()).toEqual({ ip: "127.0.0.1" });
   });
 
@@ -82,11 +94,14 @@ describe("express adapter", () => {
       ],
     });
     const app = express();
+
     app.use(createRouter(routes, { onError: (error) => seen.push(error) }));
     const server = await listen(app);
+
     close = server.close;
 
     const crash = await fetch(`${server.baseUrl}/crash`);
+
     expect(crash.status).toBe(500);
     expect(await crash.json()).toEqual({
       error: { status: 500, message: "Internal Server Error" },
@@ -105,6 +120,7 @@ describe("express adapter", () => {
       headers: { "content-type": "application/json" },
       body: '{"a":1}',
     });
+
     expect(await response.json()).toEqual({ a: 1 });
   });
 
@@ -113,28 +129,34 @@ describe("express adapter", () => {
       routes: [source("echo.ts", { POST: ({ body }: RouteContext) => ({ body: body ?? null }) })],
     });
     const app = express();
+
     app.use(createRouter(routes, { bodyParser: false }));
     const server = await listen(app);
+
     close = server.close;
     const response = await fetch(`${server.baseUrl}/echo`, {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: '{"a":1}',
     });
+
     expect(await response.json()).toEqual({ body: null });
   });
 
   it("answers 413 for bodies over the limit", async () => {
     const routes = await resolveRoutes({ routes: [source("echo.ts", { POST: () => "ok" })] });
     const app = express();
+
     app.use(createRouter(routes, { bodyParser: { limit: 10 } }));
     const server = await listen(app);
+
     close = server.close;
     const response = await fetch(`${server.baseUrl}/echo`, {
       method: "POST",
       headers: { "content-type": "text/plain" },
       body: "this is longer than ten bytes",
     });
+
     expect(response.status).toBe(413);
   });
 });

@@ -13,6 +13,7 @@
     "url": "git+https://github.com/Basit787/backend-file-based-routing.git"
   },
   "scripts": {
+    "sabit": "./scripts/sabit-dev.ts",
     "build": "turbo run build",
     "test": "turbo run test",
     "typecheck": "turbo run typecheck",
@@ -26,6 +27,9 @@
   "packageManager": "pnpm@11.25.0",
   "engines": {
     "node": ">=22.18"
+  },
+  "bin": {
+    "sabit": "./scripts/sabit-dev.ts"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.8",

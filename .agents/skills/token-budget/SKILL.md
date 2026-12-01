@@ -16,7 +16,7 @@ the requested change is made — not when the codebase has been surveyed.
    `middleware`, `route`, `format`, `matcher`), adapters are one file each at
    `packages/adapters/<name>/src/index.ts`, CLI commands are
    `packages/cli/src/commands/<name>.ts`, generated code is
-   `packages/cli/src/templates.ts` + `codegen.ts`, starters are
+   `packages/cli/src/templates/` + `codegen.ts`, starters are
    `packages/cli/templates/<framework>/`.
 2. `grep -n` inside that file to find the line.
 3. `sed -n 'A,Bp' <file>` to read only that region, padded a little.

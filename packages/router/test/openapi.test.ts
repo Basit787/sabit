@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
+
 import { apiDocsPage, type ModuleSource, openApiDocument, resolveRoutes } from "../src/index.ts";
 
 const source = (file: string, mod: unknown): ModuleSource => ({ file, load: () => mod });
@@ -21,9 +22,11 @@ describe("openApiDocument", () => {
         source("files/[...path]/api.ts", { GET: ok }),
       ],
     });
+
     expect(doc.info.title).toBe("Shop");
     expect(Object.keys(doc.paths["/products"] ?? {})).toEqual(["get", "post"]);
     const item = doc.paths["/products/{id}"]?.get;
+
     expect(item?.parameters).toEqual([
       { name: "id", in: "path", required: true, schema: { type: "string" } },
     ]);
@@ -44,6 +47,7 @@ describe("openApiDocument", () => {
     const post = doc.paths["/products"]?.post as {
       requestBody: { content: Record<string, { schema: unknown }> };
     };
+
     expect(post.requestBody.content["application/json"]?.schema).toMatchObject({
       type: "object",
       required: ["name"],
@@ -52,6 +56,7 @@ describe("openApiDocument", () => {
     const patch = doc.paths["/products"]?.patch as {
       requestBody: { content: Record<string, { schema: { required?: unknown } }> };
     };
+
     expect(patch.requestBody.content["application/json"]?.schema.required).toBeUndefined();
   });
 
@@ -65,9 +70,11 @@ describe("openApiDocument", () => {
           source("tags/api.ts", { GET: ok, docs: { GET: "List tags", tags: ["catalog"] } }),
         ],
       },
-      { "/users": { POST: "admin" } },
+      { "/users": { GET: false, POST: "admin" } },
     );
+
     expect(doc.paths["/users"]?.get?.security).toBeUndefined();
+    expect(doc.paths["/tags"]?.get?.security).toEqual([{ bearerAuth: [] }]);
     expect(doc.paths["/users"]?.post).toMatchObject({
       security: [{ bearerAuth: [] }],
       responses: { "401": {}, "403": {} },
@@ -82,6 +89,7 @@ describe("apiDocsPage", () => {
   it("serves Swagger UI for the spec with a CSP that allows only its own script", async () => {
     const page = await apiDocsPage("/docs/openapi.json");
     const html = await page.text();
+
     expect(page.headers.get("content-type")).toContain("text/html");
     expect(html).toContain('url: "/docs/openapi.json"');
     expect(page.headers.get("content-security-policy")).toMatch(
@@ -100,12 +108,14 @@ describe("built-in API docs (apiDocs)", () => {
       }),
       apiDocs: { title: "Shop" },
     });
+
     expect(routes.map((r) => r.pattern)).toEqual(["/docs", "/docs/openapi.json", "/users"]);
     const spec = routes.find((r) => r.pattern === "/docs/openapi.json");
     const doc = (await spec?.handlers.GET?.({} as never)) as {
       info: { title: string };
       paths: Record<string, Record<string, { security?: unknown }>>;
     };
+
     expect(doc.info.title).toBe("Shop");
     expect(Object.keys(doc.paths)).toEqual(["/users"]);
     expect(doc.paths["/users"]?.post?.security).toEqual([{ bearerAuth: [] }]);
@@ -119,14 +129,17 @@ describe("built-in API docs (apiDocs)", () => {
       routes: [source("products/docs/api.ts", { GET: ok })],
       apiDocs: {},
     });
+
     expect(routes.map((r) => r.pattern)).toContain("/products/docs");
   });
 
   it("is off in production unless API_DOCS=true", async () => {
     const before = { ...process.env };
+
     try {
       process.env.NODE_ENV = "production";
       const sources = { routes: [source("api.ts", { GET: ok })], apiDocs: {} };
+
       expect((await resolveRoutes(sources)).map((r) => r.pattern)).toEqual(["/"]);
       process.env.API_DOCS = "true";
       expect((await resolveRoutes(sources)).map((r) => r.pattern)).toContain("/docs");

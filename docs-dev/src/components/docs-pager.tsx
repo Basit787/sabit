@@ -1,9 +1,11 @@
 import { ArrowLeft, ArrowRight } from "lucide-react";
+
 import { RouteLink } from "@/components/doc";
 import { siblingItems } from "@/config/nav";
 
 export function DocsPager({ slug }: { slug: string }) {
   const { prev, next } = siblingItems(slug);
+
   if (!prev && !next) return null;
 
   return (

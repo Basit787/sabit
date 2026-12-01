@@ -1,9 +1,12 @@
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+
 import { createContext, createMatcher, executeRoute, RouteDefinitionError } from "@sabit/router";
 import { loadRoutes } from "@sabit/router/fs";
 import { describe, expect, it } from "vitest";
+
 import { planScaffold, UsageError, writeScaffold } from "../src/index.ts";
+import { listRoutesInSchemas } from "../src/schema-endpoints.ts";
 import { tempProject } from "./helpers.ts";
 
 const summary = (folder: string, options?: Parameters<typeof planScaffold>[1]) =>
@@ -17,6 +20,8 @@ describe("planScaffold", () => {
       ["users/api.ts", "/users", "GET,POST"],
       ["users/[id]/api.ts", "/users/[id]", "GET,PUT,PATCH,DELETE"],
       ["users/schema.ts"],
+      ["../lib/async-handler.ts"],
+      ["../lib/http-errors.ts"],
     ]);
   });
 
@@ -24,17 +29,28 @@ describe("planScaffold", () => {
     const files = Object.fromEntries(planScaffold("blog-posts").map((f) => [f.file, f.content]));
     const api = files["blog-posts/api.ts"];
     const item = files["blog-posts/[id]/api.ts"];
+
     expect(api).not.toContain('schema.ts"');
     expect(api).toContain("export type BlogPost = { id: string; name: string };");
     expect(api).toContain("export const blogPosts: BlogPost[] = [");
-    expect(api).toContain("export const GET = () => blogPosts;");
+    expect(api).toContain('import { asyncHandler } from "../../lib/async-handler.ts";');
+    expect(api).toContain("export const GET = asyncHandler(() => {\n  return blogPosts;\n});");
+    expect(item).toContain('from "../../../lib/async-handler.ts"');
     expect(api).toContain("export const auth = { POST: true };");
-    expect(item).toContain('import { type BlogPost, blogPosts } from "../api.ts";');
-    expect(files["blog-posts/schema.ts"]).toContain("export default defineSchema({");
+    expect(item).toContain('import { blogPosts } from "../api.ts";');
+    const schema = files["blog-posts/schema.ts"];
+
+    expect(schema).toContain("export default defineSchemas({");
+    expect(schema).toContain('  "/blog-posts": {\n    POST: {');
+    expect(schema).toContain('  "/blog-posts/[id]": {\n    PUT: {');
+    expect(schema).toContain(
+      '    PATCH: { name: { type: String, trim: true, minLength: 1, example: "New name" } },',
+    );
   });
 
   it("uses .js imports for projects compiled by tsc (NestJS)", () => {
     const files = planScaffold("users", { importExtension: ".js" });
+
     expect(files[1]?.content).toContain('from "../api.js"');
   });
 
@@ -47,6 +63,8 @@ describe("planScaffold", () => {
     expect(summary("(admin)/settings", { item: false })).toEqual([
       ["(admin)/settings/api.ts", "/settings", "GET,POST"],
       ["(admin)/settings/schema.ts"],
+      ["../lib/async-handler.ts"],
+      ["../lib/http-errors.ts"],
     ]);
     expect(summary("products", { param: "sku" })[1]).toEqual([
       "products/[sku]/api.ts",
@@ -58,12 +76,16 @@ describe("planScaffold", () => {
   it("creates only an item route for a dynamic folder", () => {
     expect(summary("orders/[orderId]")).toEqual([
       ["orders/[orderId]/api.ts", "/orders/[orderId]", "GET,PATCH,DELETE"],
+      ["../lib/async-handler.ts"],
+      ["../lib/http-errors.ts"],
     ]);
   });
 
   it("creates a GET route for catch-all folders", () => {
     expect(summary("files/[...path]")).toEqual([
       ["files/[...path]/api.ts", "/files/[...path]", "GET"],
+      ["../lib/async-handler.ts"],
+      ["../lib/http-errors.ts"],
     ]);
   });
 
@@ -88,9 +110,11 @@ describe("planScaffold", () => {
 describe("writeScaffold", () => {
   it("writes a working CRUD resource", async () => {
     const dir = join(await tempProject(), "src/routes");
+
     await writeScaffold(dir, planScaffold("users", { auth: false }));
 
     const routes = await loadRoutes(dir);
+
     expect(routes.map((r) => r.file)).toEqual(["users/api.ts", "users/[id]/api.ts"]);
     const match = createMatcher(routes);
     const call = async (
@@ -100,6 +124,7 @@ describe("writeScaffold", () => {
       token: string | null = "test-token",
     ) => {
       const found = match(path);
+
       if (!found) throw new Error(`no route for ${path}`);
       const ctx = createContext(found.route, {
         method,
@@ -110,6 +135,7 @@ describe("writeScaffold", () => {
         raw: { framework: "test" },
       });
       const outcome = await executeRoute(found.route, method, ctx);
+
       return [outcome.status, outcome.body === null ? null : JSON.parse(String(outcome.body))];
     };
 
@@ -117,12 +143,15 @@ describe("writeScaffold", () => {
       { id: "1", name: "Sample user 1" },
       { id: "2", name: "Sample user 2" },
     ];
+
     expect(await call("GET", "/users")).toEqual([200, samples]);
     expect(await call("GET", "/users/1")).toEqual([200, samples[0]]);
 
     const [status, created] = await call("POST", "/users", { name: "Ada", id: "ignored" });
+
     expect(status).toBe(201);
     const id = created.id as string;
+
     expect(created).toEqual({ name: "Ada", id });
     expect(id).not.toBe("ignored");
 
@@ -143,10 +172,12 @@ describe("writeScaffold", () => {
 
   it("never overwrites existing files", async () => {
     const dir = join(await tempProject(), "src/routes");
+
     await writeScaffold(dir, planScaffold("users"));
     await writeFile(join(dir, "users/api.ts"), "export const GET = () => 'mine';\n");
 
     const result = await writeScaffold(dir, planScaffold("users"));
+
     expect(result.created).toEqual([]);
     expect(result.skipped.map((f) => f.file)).toEqual([
       "users/api.ts",
@@ -158,10 +189,12 @@ describe("writeScaffold", () => {
 
   it("refuses to create conflicting routes and writes nothing", async () => {
     const dir = join(await tempProject(), "src/routes");
+
     await mkdir(dir, { recursive: true });
     await writeFile(join(dir, "users.ts"), "export const GET = () => [];\n");
     await expect(writeScaffold(dir, planScaffold("users"))).rejects.toThrow(/conflicts with/);
     const after = await loadRoutes(dir);
+
     expect(after.map((r) => r.file)).toEqual(["users.ts"]);
   });
 });
@@ -170,9 +203,11 @@ describe("project style", () => {
   it("writes single-quoted code that still loads", async () => {
     const dir = join(await tempProject(), "src/routes");
     const files = planScaffold("users", { quote: "single", auth: false });
+
     expect(files.every((f) => !f.content.includes('"'))).toBe(true);
     await writeScaffold(dir, files);
     const routes = await loadRoutes(dir);
+
     expect(routes.map((r) => [r.pattern, r.methods.join(",")])).toEqual([
       ["/users", "GET,POST"],
       ["/users/[id]", "GET,PUT,PATCH,DELETE"],
@@ -183,14 +218,43 @@ describe("project style", () => {
     const { writeFile } = await import("node:fs/promises");
     const { detectQuoteStyle } = await import("../src/index.ts");
     const biome = await tempProject();
+
     await writeFile(
       join(biome, "biome.json"),
       '{ "javascript": { "formatter": { "quoteStyle": "single" } } }',
     );
     const prettier = await tempProject();
+
     await writeFile(join(prettier, ".prettierrc"), '{ "singleQuote": true }');
     expect(detectQuoteStyle(biome)).toBe("single");
     expect(detectQuoteStyle(prettier)).toBe("single");
     expect(detectQuoteStyle(await tempProject())).toBe("double");
+  });
+});
+
+describe("listRoutesInSchemas", () => {
+  it("lists new endpoints of a defineSchemas schema.ts, drops deleted ones and keeps typos", async () => {
+    const dir = join(await tempProject(), "src/routes");
+
+    await writeScaffold(dir, planScaffold("products", { auth: false }));
+    expect(await listRoutesInSchemas(dir)).toEqual([]); // remembers what the file covers
+    const typo = '  "/product": {},\n  // sabit adds';
+    const path = join(dir, "products/schema.ts");
+
+    await writeFile(path, (await readFile(path, "utf8")).replace("  // sabit adds", typo));
+    await rm(join(dir, "products/[id]"), { recursive: true, force: true });
+    await mkdir(join(dir, "products/[id]/reviews"), { recursive: true });
+    await writeFile(
+      join(dir, "products/[id]/reviews/api.ts"),
+      "export const GET = () => [];\nexport async function POST() {}\n",
+    );
+
+    expect(await listRoutesInSchemas(dir)).toEqual(["products/schema.ts"]);
+    const schema = await readFile(join(dir, "products/schema.ts"), "utf8");
+
+    expect(schema).toContain('  "/products/[id]/reviews": {\n    POST:');
+    expect(schema).not.toContain('"/products/[id]": {');
+    expect(schema).toContain('"/product": {}'); // never a route: kept for the router to report
+    expect(await listRoutesInSchemas(dir)).toEqual([]);
   });
 });

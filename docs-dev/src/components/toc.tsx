@@ -12,8 +12,10 @@ export function Toc({ contentKey }: { contentKey: string }) {
   // biome-ignore lint/correctness/useExhaustiveDependencies: contentKey re-runs this on navigation so the TOC rebuilds for the new page
   useEffect(() => {
     const article = document.getElementById("doc-article");
+
     if (!article) return;
     const nodes = Array.from(article.querySelectorAll<HTMLElement>("h2[id], h3[id]"));
+
     setHeadings(
       nodes.map((node) => ({
         id: node.id,
@@ -30,7 +32,9 @@ export function Toc({ contentKey }: { contentKey: string }) {
       },
       { rootMargin: "0px 0px -70% 0px", threshold: 1 },
     );
+
     for (const node of nodes) observer.observe(node);
+
     return () => observer.disconnect();
   }, [contentKey]);
 
@@ -49,6 +53,7 @@ export function Toc({ contentKey }: { contentKey: string }) {
               onClick={(event) => {
                 event.preventDefault();
                 const el = document.getElementById(heading.id);
+
                 if (!el) return;
                 el.scrollIntoView({ behavior: "smooth", block: "start" });
                 window.history.replaceState(null, "", `#${heading.id}`);

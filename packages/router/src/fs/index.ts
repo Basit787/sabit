@@ -2,6 +2,7 @@ import type { Dirent } from "node:fs";
 import { readdir, stat } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+
 import { isMiddlewareFile, isModuleFileName, isPrivateName, isSchemaFile } from "../files.ts";
 import { type ResolvedRoute, resolveRoutes } from "../resolve.ts";
 
@@ -18,6 +19,7 @@ export interface ScanResult {
  */
 export async function scanRoutes(dir: string | URL): Promise<ScanResult> {
   const root = toPath(dir);
+
   await assertDirectory(root);
 
   const routes: string[] = [];
@@ -26,6 +28,7 @@ export async function scanRoutes(dir: string | URL): Promise<ScanResult> {
 
   const walk = async (relativeDir: string): Promise<void> => {
     const entries: Dirent[] = await readdir(join(root, relativeDir), { withFileTypes: true });
+
     for (const entry of entries) {
       if (isPrivateName(entry.name)) continue;
       const relative = relativeDir ? `${relativeDir}/${entry.name}` : entry.name;
@@ -46,6 +49,7 @@ export async function scanRoutes(dir: string | URL): Promise<ScanResult> {
   };
 
   await walk("");
+
   return { routes: routes.sort(), middleware: middleware.sort(), schemas: schemas.sort() };
 }
 
@@ -69,6 +73,7 @@ export async function loadRoutes(
     file,
     load: () => importModule(pathToFileURL(join(root, file)).href),
   });
+
   return resolveRoutes({
     routes: routes.map(source),
     middleware: middleware.map(source),
@@ -82,6 +87,7 @@ function toPath(dir: string | URL): string {
 
 async function assertDirectory(path: string): Promise<void> {
   const info = await stat(path).catch(() => undefined);
+
   if (!info) throw new Error(`Routes directory not found: ${path}`);
   if (!info.isDirectory()) throw new Error(`Routes path is not a directory: ${path}`);
 }

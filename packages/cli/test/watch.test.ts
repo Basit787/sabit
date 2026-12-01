@@ -1,11 +1,14 @@
 import { mkdir, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+
 import { describe, expect, it } from "vitest";
+
 import { findEmptyFolders, watchNewFolders } from "../src/index.ts";
 import { tempProject } from "./helpers.ts";
 
 const waitForAsync = async (check: () => Promise<boolean>, timeout = 3000) => {
   const start = Date.now();
+
   while (!(await check())) {
     if (Date.now() - start > timeout) throw new Error("timed out waiting");
     await new Promise((r) => setTimeout(r, 50));
@@ -14,6 +17,7 @@ const waitForAsync = async (check: () => Promise<boolean>, timeout = 3000) => {
 
 const waitFor = async (check: () => boolean, timeout = 3000) => {
   const start = Date.now();
+
   while (!check()) {
     if (Date.now() - start > timeout) throw new Error("timed out waiting");
     await new Promise((r) => setTimeout(r, 20));
@@ -23,6 +27,7 @@ const waitFor = async (check: () => boolean, timeout = 3000) => {
 describe("findEmptyFolders", () => {
   it("finds empty folders, skipping groups and private folders", async () => {
     const dir = await tempProject();
+
     await mkdir(join(dir, "users"));
     await mkdir(join(dir, "orders/[id]"), { recursive: true });
     await mkdir(join(dir, "(admin)"));
@@ -44,6 +49,7 @@ describe("watchNewFolders", () => {
       },
       { delay: 100 },
     );
+
     try {
       await new Promise((r) => setTimeout(r, 200));
       await mkdir(join(dir, "products"));
@@ -66,6 +72,7 @@ describe("startRouteWatcher", () => {
     const { readFile } = await import("node:fs/promises");
     const root = await tempProject();
     const routesDir = join(root, "src/routes");
+
     await mkdir(routesDir, { recursive: true });
     await writeFile(join(root, "src/sabit.route.ts"), "");
     const lines: string[] = [];
@@ -74,11 +81,13 @@ describe("startRouteWatcher", () => {
       routesDir,
       out: { log: (m) => lines.push(m), error: (m) => lines.push(m) },
     });
+
     try {
       await new Promise((r) => setTimeout(r, 200));
       await mkdir(join(routesDir, "products"));
       await waitFor(() => lines.some((l) => l.includes("products/[id]/api.ts")), 5000);
       const tree = () => readFile(join(root, "src/sabit.route.ts"), "utf8");
+
       await waitForAsync(async () => (await tree()).includes('"/products/[id]"'), 5000);
 
       await rm(join(routesDir, "products"), { recursive: true });
@@ -94,6 +103,7 @@ describe("startRouteWatcher", () => {
     const { readFile } = await import("node:fs/promises");
     const root = await tempProject();
     const routesDir = join(root, "src/routes");
+
     await mkdir(join(routesDir, "orders"), { recursive: true });
     await writeFile(join(routesDir, "orders/api.ts"), "export const GET = () => [];\n");
     const watcher = await startRouteWatcher({
@@ -101,12 +111,41 @@ describe("startRouteWatcher", () => {
       routesDir,
       out: { log: () => {}, error: () => {} },
     });
+
     try {
       await new Promise((r) => setTimeout(r, 200));
       await writeFile(join(routesDir, "orders/schema.ts"), "");
       await waitForAsync(
         async () =>
           (await readFile(join(routesDir, "orders/schema.ts"), "utf8")).includes("defineSchema"),
+        5000,
+      );
+    } finally {
+      watcher.close();
+    }
+  });
+
+  it("fills a new, empty api.ts with its endpoint", async () => {
+    const { startRouteWatcher } = await import("../src/index.ts");
+    const { readFile } = await import("node:fs/promises");
+    const root = await tempProject();
+    const routesDir = join(root, "src/routes");
+
+    await mkdir(routesDir, { recursive: true });
+    await writeFile(join(root, "src/sabit.route.ts"), "");
+    const watcher = await startRouteWatcher({
+      cwd: root,
+      routesDir,
+      out: { log: () => {}, error: () => {} },
+    });
+
+    try {
+      await new Promise((r) => setTimeout(r, 200));
+      await mkdir(join(routesDir, "products"));
+      await writeFile(join(routesDir, "products/api.ts"), "");
+      await waitForAsync(
+        async () =>
+          (await readFile(join(routesDir, "products/api.ts"), "utf8")).includes("export const GET"),
         5000,
       );
     } finally {
@@ -122,6 +161,7 @@ describe("startRouteWatcher", () => {
       writeScaffold(dir, files),
       writeScaffold(dir, files),
     ]);
+
     expect(first.created.length + second.created.length).toBe(files.length);
   });
 });

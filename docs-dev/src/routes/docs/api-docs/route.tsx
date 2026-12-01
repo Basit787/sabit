@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+
 import { C, Callout, Code, DocLink, Ext, H2 } from "@/components/doc";
 import { DocPage } from "@/components/doc-page";
 

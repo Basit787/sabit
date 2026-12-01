@@ -1,6 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
+
 import { C, Callout, Code, H2 } from "@/components/doc";
 import { DocPage } from "@/components/doc-page";
+import { ProjectGuide } from "@/components/project-guide";
 
 function Content() {
   return (
@@ -42,6 +44,8 @@ export default app;`}</Code>
         <C>@sabit/router/fs</C> needs Node.js. On runtimes without a filesystem (edge workers),
         build the route list with <C>resolveRoutes</C> and static imports instead.
       </Callout>
+
+      <ProjectGuide framework="hono" />
     </>
   );
 }

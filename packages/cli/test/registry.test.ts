@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+
 import { customRegistry } from "../src/commands/init.ts";
 
 describe("customRegistry", () => {

@@ -60,6 +60,7 @@ export const fileRoutes: FastifyPluginAsync<FileRoutesPluginOptions> = async (fa
   for (const route of options.routes) {
     const handler = createHandler(route, run);
     const fallback = fallbackMethods(route);
+
     for (const url of formatPaths(route, fastifyDialect)) {
       for (const method of route.methods) fastify.route({ method, url, handler, bodyLimit });
       if (fallback.length > 0) fastify.route({ method: fallback, url, handler, bodyLimit });
@@ -83,33 +84,42 @@ function createHandler(route: ResolvedRoute, run: RouteRunner): RouteHandlerMeth
       },
       fastifyDialect.catchAllKey,
     );
+
     return send(reply, await run(route, method, ctx, request.ip));
   };
 }
 
 function send(reply: FastifyReply, outcome: RouteOutcome): FastifyReply {
   reply.code(outcome.status);
+
   for (const [name, value] of outcome.headers) {
     if (name !== "set-cookie") reply.header(name, value);
   }
+
   const cookies = outcome.headers.getSetCookie();
+
   if (cookies.length > 0) reply.header("set-cookie", cookies);
 
   const { body } = outcome;
+
   if (body instanceof Uint8Array) {
     return reply.send(Buffer.from(body.buffer, body.byteOffset, body.byteLength));
   }
+
   return reply.send(body ?? undefined);
 }
 
 function addBodyParsers(fastify: FastifyInstance): void {
   const form = "application/x-www-form-urlencoded";
+
   if (!fastify.hasContentTypeParser(form)) {
     fastify.addContentTypeParser(form, { parseAs: "string" }, (_request, body, done) => {
       done(null, queryFromSearchParams(new URLSearchParams(body as string)));
     });
   }
+
   const text = /^text\//;
+
   if (!fastify.hasContentTypeParser(text)) {
     fastify.addContentTypeParser(text, { parseAs: "string" }, (_request, body, done) => {
       done(null, body);
@@ -125,7 +135,9 @@ export function getFastify(ctx: RouteContext): { request: FastifyRequest; reply:
   if (ctx.raw.framework !== "fastify") {
     throw new Error(`getFastify() called for a request handled by ${ctx.raw.framework}`);
   }
+
   const { request, reply } = ctx.raw as FastifyPlatform;
+
   return { request, reply };
 }
 

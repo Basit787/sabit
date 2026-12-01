@@ -23,7 +23,21 @@
     "sabit",
     "router",
     "file-based-routing",
-    "express"
+    "express",
+    "backend-file-based-routing",
+    "file-routing",
+    "filesystem-routing",
+    "fs-routing",
+    "directory-routing",
+    "api-routes",
+    "rest-api",
+    "routing",
+    "backend",
+    "nodejs",
+    "typescript",
+    "express5",
+    "express-router",
+    "middleware"
   ],
   "exports": {
     ".": {

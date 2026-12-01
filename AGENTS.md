@@ -39,7 +39,7 @@ commit or push (W27 gives the commands).
 ## Skills and agents
 
 Step-by-step guides in `.agents/skills/<name>/SKILL.md` (`add-rule`,
-`feature-requirement`, `strict-execution`, `token-budget`) and agent briefs in
+`coding-guidelines`, `feature-requirement`, `strict-execution`, `token-budget`) and agent briefs in
 `.agents/agents/` (`debug`, `review`). Use them when the user names them. A
 durable rule from the user ("always/never", "from now on") goes through
 `add-rule`. `.agents/lessons.md` is for humans: how to ask for fast results.

@@ -1,6 +1,7 @@
 import { type ChildProcess, spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
+
 import type { Command, Output } from "../command.ts";
 import { dbSync, runDbSync, watchDbSync } from "../db-sync.ts";
 import { isProduction, resolveRoutesDir } from "../project.ts";
@@ -40,20 +41,24 @@ export const dev: Command = {
     if (isProduction("dev", out)) return 1;
     const custom = flags.run as string | undefined;
     let entry: string | undefined;
+
     if (!custom) {
       entry = args[0]
         ? resolve(cwd, args[0])
         : DEFAULT_ENTRIES.map((e) => join(cwd, e)).find((e) => existsSync(e));
+
       if (!entry || !existsSync(entry)) {
         out.error(
           `Server entry not found${args[0] ? `: ${args[0]}` : ` (looked for ${DEFAULT_ENTRIES.join(", ")})`}. ` +
             'Pass it (sabit dev app.ts), use --run "<command>", or create a project with: sabit init',
         );
+
         return 1;
       }
     }
 
     const sync = dbSync(cwd);
+
     if (sync) runDbSync(cwd, sync, out);
     const syncWatcher = sync ? watchDbSync(cwd, sync, out) : undefined;
 
@@ -67,10 +72,12 @@ export const dev: Command = {
 
     const child = custom
       ? spawn(custom, { cwd, stdio: "inherit", shell: true })
-      : spawn(process.execPath, ["--watch-path", dirname(entry as string), entry as string], {
-          cwd,
-          stdio: "inherit",
-        });
+      : spawn(
+          process.execPath,
+          [...aliasHook(cwd), "--watch-path", dirname(entry as string), entry as string],
+          { cwd, stdio: "inherit" },
+        );
+
     try {
       return await waitForExit(child, out);
     } finally {
@@ -84,6 +91,7 @@ export const dev: Command = {
 function waitForExit(child: ChildProcess, out: Output): Promise<number> {
   return new Promise((resolvePromise) => {
     const stop = () => child.kill("SIGTERM");
+
     process.once("SIGINT", stop);
     process.once("SIGTERM", stop);
     child.on("error", (error) => {
@@ -97,3 +105,10 @@ function waitForExit(child: ChildProcess, out: Output): Promise<number> {
     });
   });
 }
+
+// `--import` for the project's @/ alias hook (src/lib/config/aliases.ts), when it has one.
+export function aliasHook(cwd: string): string[] {
+  return existsSync(join(cwd, ALIAS_HOOK)) ? ["--import", `./${ALIAS_HOOK}`] : [];
+}
+
+export const ALIAS_HOOK = "src/lib/config/aliases.ts";

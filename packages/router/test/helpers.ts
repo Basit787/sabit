@@ -4,6 +4,7 @@ import { parseRoutePath } from "../src/segments.ts";
 // Builds a context the way an adapter would, for a pattern like `/users/[id]`.
 export function makeContext(pattern = "/", init: Partial<ContextInit> = {}): RouteContext {
   const parsed = pattern === "/" ? parseRoutePath("index") : parseRoutePath(pattern.slice(1));
+
   return createContext(parsed, {
     method: "GET",
     url: "/",
@@ -17,5 +18,6 @@ export function makeContext(pattern = "/", init: Partial<ContextInit> = {}): Rou
 
 export async function readBody(body: unknown): Promise<string | null> {
   if (body === null) return null;
+
   return new Response(body as BodyInit).text();
 }

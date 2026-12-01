@@ -21,6 +21,7 @@ export class HttpError extends Error {
     if (!Number.isInteger(status) || status < 400 || status > 599) {
       throw new RangeError(`HttpError status must be an integer from 400 to 599, got ${status}`);
     }
+
     super(message ?? defaultMessage(status), { cause: options.cause });
     this.name = "HttpError";
     this.status = status;
@@ -34,7 +35,9 @@ export class HttpError extends Error {
       status: this.status,
       message: this.message,
     };
+
     if (this.details !== undefined) error.details = this.details;
+
     return { error };
   }
 }
@@ -100,7 +103,9 @@ function formatProblems(problems: readonly RouteProblem[]): string {
   const noun = problems.length === 1 ? "problem" : "problems";
   const lines = problems.map((p) => {
     const hint = p.hint ? `\n    hint: ${p.hint}` : "";
+
     return `  - ${p.file}: ${p.message}${hint}`;
   });
+
   return `Found ${problems.length} route ${noun}:\n${lines.join("\n")}`;
 }

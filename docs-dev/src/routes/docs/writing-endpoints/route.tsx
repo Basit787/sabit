@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+
 import { C, Code, DocLink, H2, Table } from "@/components/doc";
 import { DocPage } from "@/components/doc-page";
 
@@ -11,7 +12,7 @@ function Content() {
       <Code
         title="src/routes/products/[id]/api.ts"
         lang="ts"
-      >{`import { HttpError, type RouteContext, reply } from "@sabit/router";
+      >{`import { CreatedResponse, HttpError, type RouteContext } from "@sabit/router";
 
 type Context = RouteContext<"/products/[id]">;
 
@@ -25,7 +26,7 @@ export const DELETE = ({ params }: Context) => {
   remove(params.id); // returning nothing → 204
 };
 
-export const POST = ({ body }: Context) => reply(201, create(body)); // custom status`}</Code>
+export const POST = ({ body }: Context) => new CreatedResponse(create(body)); // 201`}</Code>
 
       <H2>The handler context</H2>
       <p>Each handler receives one argument with everything about the request:</p>
@@ -56,9 +57,12 @@ export const POST = ({ body }: Context) => reply(201, create(body)); // custom s
         </li>
         <li>
           <strong>
-            <C>reply(status, body)</C>
+            <C>return new CreatedResponse(body)</C>
           </strong>{" "}
-          → a custom status code with a JSON body.
+          → <C>201</C>. Also <C>OkResponse</C> (with headers), <C>AcceptedResponse</C> (<C>202</C>),{" "}
+          <C>NoContentResponse</C> (<C>204</C>, e.g. clearing cookies) and{" "}
+          <C>new HttpResponse(status, body, headers)</C> for any other status, the success-side twin
+          of NestJS's exceptions.
         </li>
         <li>
           <strong>

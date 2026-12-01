@@ -1,12 +1,14 @@
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+
 import { describe, expect, it } from "vitest";
 
 const srcDir = fileURLToPath(new URL("../src", import.meta.url));
 
 async function sourceFiles(dir: string): Promise<string[]> {
   const entries = await readdir(dir, { withFileTypes: true, recursive: true });
+
   return entries
     .filter((e) => e.isFile() && e.name.endsWith(".ts"))
     .map((e) => join(e.parentPath, e.name));
@@ -22,6 +24,7 @@ describe("package boundaries", () => {
       const external = importsOf(await readFile(file, "utf8")).filter(
         (spec) => !spec.startsWith(".") && !spec.startsWith("node:"),
       );
+
       expect(external, file).toEqual([]);
     }
   });
@@ -32,6 +35,7 @@ describe("package boundaries", () => {
       const nodeImports = importsOf(await readFile(file, "utf8")).filter((s) =>
         s.startsWith("node:"),
       );
+
       expect(nodeImports, file).toEqual([]);
     }
   });

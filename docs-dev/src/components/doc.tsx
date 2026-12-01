@@ -2,6 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { cn } from "cn";
 import { Info, Lightbulb, OctagonAlert, Pencil, TriangleAlert } from "lucide-react";
 import type { ComponentProps, ComponentPropsWithoutRef, ReactNode } from "react";
+
 import {
   CodeBlock,
   CodeBlockActions,
@@ -43,6 +44,7 @@ export function Code({
 }) {
   const code = children.replace(/\n$/, "");
   const lines = useHighlightedCode(code, lang);
+
   return (
     <CodeBlock className="my-5">
       {title ? (
@@ -117,6 +119,7 @@ export function Callout({
   children: ReactNode;
 }) {
   const { label, icon: Icon, accent, panel } = CALLOUT[type];
+
   return (
     <div
       className={cn(
@@ -139,6 +142,7 @@ type RouteLinkProps = Omit<ComponentProps<typeof Link>, "to"> & { to: string };
 
 export function RouteLink({ to, ...rest }: RouteLinkProps) {
   const props = { ...rest, to } as unknown as ComponentProps<typeof Link>;
+
   return <Link {...props} />;
 }
 

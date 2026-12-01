@@ -11,6 +11,7 @@ export const MIDDLEWARE_BASENAME = "middleware";
  */
 export function isModuleFileName(name: string): boolean {
   if (!EXTENSION.test(name) || isPrivateName(name)) return false;
+
   return !stripExtension(name)
     .replace(/\[[^\]]*\]+/g, "")
     .includes(".");
@@ -27,12 +28,14 @@ export function stripExtension(file: string): string {
 
 export function isMiddlewareFile(file: string): boolean {
   const base = stripExtension(file).split("/").pop();
+
   return base === MIDDLEWARE_BASENAME;
 }
 
 // Directory of a relative `/`-separated path; `""` for the routes root.
 export function dirnameOf(file: string): string {
   const index = file.lastIndexOf("/");
+
   return index === -1 ? "" : file.slice(0, index);
 }
 

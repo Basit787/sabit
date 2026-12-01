@@ -35,11 +35,13 @@ export type ComposedHandler = (ctx: RouteContext) => Promise<unknown>;
 
 /*
  * A compiled route, loaded: exported `methods` (HEAD before GET), the `allow` header value, `handlers` wrapped
- * in their middleware, the raw `module` (extra exports: Nest guards, docs) and its schema.ts `bodySchema`.
+ * in their middleware, the raw `module` (extra exports: Nest guards, docs), its schema.ts `bodySchema`
+ * (one schema for the folder) and `bodySchemas`, what checks each method's body.
  */
 export interface ResolvedRoute extends CompiledRoute {
   readonly methods: readonly HttpMethod[];
   readonly bodySchema?: StandardSchemaV1 | undefined;
+  readonly bodySchemas?: Readonly<Partial<Record<HttpMethod, StandardSchemaV1>>>;
   readonly allow: readonly HttpMethod[];
   readonly handlers: Readonly<Partial<Record<HttpMethod, ComposedHandler>>>;
   readonly module: RouteModule;
@@ -62,10 +64,13 @@ export async function resolveRoutes(sources: RouteSources): Promise<ResolvedRout
   const load = async (source: ModuleSource): Promise<RouteModule | undefined> => {
     try {
       const mod = await source.load();
+
       if (typeof mod !== "object" || mod === null) {
         problems.push({ file: source.file, message: "did not load to a module object" });
+
         return undefined;
       }
+
       return mod as RouteModule;
     } catch (error) {
       loadErrors.push(error);
@@ -73,6 +78,7 @@ export async function resolveRoutes(sources: RouteSources): Promise<ResolvedRout
         file: source.file,
         message: `failed to load: ${error instanceof Error ? error.message : String(error)}`,
       });
+
       return undefined;
     }
   };
@@ -90,34 +96,47 @@ export async function resolveRoutes(sources: RouteSources): Promise<ResolvedRout
   ]);
 
   const schemaByFile = new Map<string, StandardSchemaV1>();
+  const routeSchemasByFile = new Map<string, RouteSchemaMap>();
+
   schemaSources.forEach((source, index) => {
     const mod = schemaModules[index];
+
     if (!mod) return;
+
     if (isStandardSchema(mod.default)) schemaByFile.set(source.file, mod.default);
+    else if (isRouteSchemas(mod.default))
+      routeSchemasByFile.set(source.file, mod.default["~routes"]);
     else {
       problems.push({
         file: source.file,
         message: "the default export must be a schema",
-        hint: "use defineSchema({ name: { type: String, required: true } }), exported by @sabit/schema",
+        hint: 'use defineSchema({ name: String }) for the folder, or defineSchemas({ "/products": { POST: { name: String } } }) per endpoint, from @sabit/schema',
       });
     }
   });
+  checkRouteSchemas(compiled, routeSchemasByFile, problems);
   const appMiddleware =
     appSource && appModule ? (readMiddlewareModule(appSource.file, appModule, problems) ?? []) : [];
 
   const middlewareByFile = new Map<string, Middleware[]>();
+
   middlewareSources.forEach((source, index) => {
     const mod = middlewareModules[index];
+
     if (!mod) return;
     const fns = readMiddlewareModule(source.file, mod, problems);
+
     if (fns) middlewareByFile.set(source.file, fns);
   });
 
   const resolved: ResolvedRoute[] = [];
+
   compiled.forEach((route, index) => {
     const mod = routeModules[index];
+
     if (!mod) return;
     const result = readRouteModule(route, mod, problems);
+
     if (!result) return;
 
     const chain = [
@@ -128,20 +147,36 @@ export async function resolveRoutes(sources: RouteSources): Promise<ResolvedRout
     const auth = readAuthExport(route.file, mod.auth, problems);
     const handlers: Partial<Record<HttpMethod, ComposedHandler>> = {};
     const bodySchema = route.schema ? schemaByFile.get(route.schema) : undefined;
+    const perRoute = route.schema
+      ? routeSchemasByFile.get(route.schema)?.[route.pattern]
+      : undefined;
+    const bodySchemas: Partial<Record<HttpMethod, StandardSchemaV1>> = {};
+
+    for (const [method] of result.handlers) {
+      const check = perRoute ? perRoute[method] : bodySchema && folderSchemaFor(method, bodySchema);
+
+      if (check) bodySchemas[method] = check;
+    }
+
     for (const [method, handler] of result.handlers) {
-      const validated = bodySchema ? withBodySchema(method, bodySchema, handler) : handler;
+      const check = bodySchemas[method];
+      const validated = check ? withBodySchema(check, handler) : handler;
       const required = auth?.(method);
       const checked = required === undefined ? validated : withAuth(required, validated);
       const composed = composeMiddleware(chain, checked);
+
       handlers[method] =
         required === undefined
           ? composed
           : (ctx) => {
               (ctx as { auth?: RouteAuth }).auth = required;
+
               return composed(ctx);
             };
     }
+
     const methods = result.handlers.map(([method]) => method);
+
     resolved.push({
       ...route,
       methods,
@@ -149,13 +184,16 @@ export async function resolveRoutes(sources: RouteSources): Promise<ResolvedRout
       handlers,
       module: mod,
       bodySchema,
+      bodySchemas,
     });
   });
 
   const apiDocs = sources.apiDocs || undefined;
+
   if (apiDocs) {
     for (const route of resolved) {
       const first = route.segments[0];
+
       if (first?.kind !== "static" || first.value.toLowerCase() !== "docs") continue;
       problems.push({
         file: route.file,
@@ -172,11 +210,14 @@ export async function resolveRoutes(sources: RouteSources): Promise<ResolvedRout
         : loadErrors.length > 1
           ? new AggregateError(loadErrors)
           : undefined;
+
     throw new RouteDefinitionError(problems, { cause });
   }
+
   if (!apiDocs || !apiDocsEnabled()) return resolved;
   const access = appModule?.access as Readonly<Record<string, AuthExport | undefined>> | undefined;
   const docs = apiDocsRoutes(resolved, { title: apiDocs.title, access });
+
   return [...resolved, ...docs].sort(compareRoutes);
 }
 
@@ -190,6 +231,7 @@ type Handler = (ctx: RouteContext) => unknown;
 function withAuth(required: RouteAuth, handler: Handler): Handler {
   return (ctx) => {
     requireUser(ctx, required);
+
     return handler(ctx);
   };
 }
@@ -204,9 +246,11 @@ function readAuthExport(
   const one = (v: unknown): RouteAuth | undefined | null => {
     if (v === undefined || v === false) return undefined;
     if (v === true || (typeof v === "string" && v !== "")) return v;
+
     if (Array.isArray(v) && v.length > 0 && v.every((r) => typeof r === "string" && r !== "")) {
       return v as readonly string[];
     }
+
     return null;
   };
   const invalid = () => {
@@ -216,19 +260,27 @@ function readAuthExport(
         'export "auth" must be true, a role, a list of roles, or an object of those per method',
       hint: 'e.g. export const auth = true; or export const auth = { POST: true, DELETE: "admin" };',
     });
+
     return undefined;
   };
+
   if (typeof value === "object" && value !== null && !Array.isArray(value)) {
     const perMethod = new Map<HttpMethod, RouteAuth>();
+
     for (const [key, v] of Object.entries(value)) {
       const required = one(v);
+
       if (!HTTP_METHODS.includes(key as HttpMethod) || required === null) return invalid();
       if (required !== undefined) perMethod.set(key as HttpMethod, required);
     }
+
     return (method) => perMethod.get(method);
   }
+
   const required = one(value);
+
   if (required === null || required === undefined) return invalid();
+
   return () => required;
 }
 
@@ -243,7 +295,9 @@ function readRouteModule(
 
   for (const method of HTTP_METHODS) {
     const value = mod[method];
+
     if (value === undefined) continue;
+
     if (typeof value !== "function") {
       problems.push({
         file,
@@ -251,7 +305,9 @@ function readRouteModule(
       });
       continue;
     }
+
     const meta = getHandlerMeta(value);
+
     if (meta && meta.pattern !== route.pattern) {
       problems.push({
         file,
@@ -260,6 +316,7 @@ function readRouteModule(
       });
       continue;
     }
+
     handlers.push([method, value as Handler]);
   }
 
@@ -267,6 +324,7 @@ function readRouteModule(
 
   if (handlers.length === 0 && problems.length === before) {
     const lowercase = HTTP_METHODS.filter((m) => typeof mod[m.toLowerCase()] === "function");
+
     problems.push({
       file,
       message: "exports no HTTP method handlers",
@@ -280,29 +338,90 @@ function readRouteModule(
   }
 
   if (problems.length > before) return undefined;
+
   return { handlers, middleware: middleware ?? [] };
 }
 
+// Per-endpoint schemas (defineSchemas): pattern → method → schema, under the "~routes" key.
+type RouteSchemaMap = Readonly<Record<string, Readonly<Partial<Record<string, StandardSchemaV1>>>>>;
+
+// Whether a schema.ts default export lists schemas per endpoint and method (defineSchemas).
+function isRouteSchemas(value: unknown): value is { readonly "~routes": RouteSchemaMap } {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    typeof (value as Record<string, unknown>)["~routes"] === "object"
+  );
+}
+
 /*
- * A folder's schema.ts checks POST and PUT bodies in full and PATCH bodies field by field. It runs inside
- * per-endpoint middleware too, so auth still answers before validation.
+ * A schema.ts that lists endpoints may only list the routes it covers (its folder and below), and only
+ * methods they export; anything else is a typo, reported with the routes it could have meant.
  */
-function withBodySchema(
+function checkRouteSchemas(
+  compiled: readonly CompiledRoute[],
+  routeSchemasByFile: ReadonlyMap<string, RouteSchemaMap>,
+  problems: RouteProblem[],
+): void {
+  for (const [file, map] of routeSchemasByFile) {
+    const covered = compiled.filter((route) => route.schema === file);
+
+    for (const [pattern, methods] of Object.entries(map)) {
+      const route = covered.find((r) => r.pattern === pattern);
+
+      if (!route) {
+        const known = covered.map((r) => `"${r.pattern}"`).join(", ") || "none";
+
+        problems.push({
+          file,
+          message: `"${pattern}" isn't a route this schema.ts covers`,
+          hint: `use one of: ${known}`,
+        });
+        continue;
+      }
+
+      for (const [method, schema] of Object.entries(methods ?? {})) {
+        if (!HTTP_METHODS.includes(method as HttpMethod)) {
+          problems.push({
+            file,
+            message: `"${pattern}" lists ${method}, which isn't an HTTP method`,
+            hint: `use one of: ${HTTP_METHODS.join(", ")}`,
+          });
+        } else if (!isStandardSchema(schema)) {
+          problems.push({
+            file,
+            message: `"${pattern}" ${method} must be a schema`,
+            hint: "use { name: { type: String, required: true } } inside defineSchemas",
+          });
+        }
+      }
+    }
+  }
+}
+
+// What a folder's single schema.ts checks: POST and PUT bodies in full, PATCH bodies field by field.
+function folderSchemaFor(
   method: HttpMethod,
   validator: StandardSchemaV1,
-  handler: Handler,
-): Handler {
-  if (method !== "POST" && method !== "PUT" && method !== "PATCH") return handler;
-  const wrapped = getWrappedHandler(handler);
-  if (wrapped) {
-    return composeMiddleware(
-      wrapped.middleware,
-      withBodySchema(method, validator, wrapped.handler),
-    );
-  }
+): StandardSchemaV1 | undefined {
+  if (method === "POST" || method === "PUT") return validator;
+  if (method !== "PATCH") return undefined;
   const partial = (validator as { partial?: () => StandardSchemaV1 }).partial;
-  const check =
-    method === "PATCH" && typeof partial === "function" ? partial.call(validator) : validator;
+
+  return typeof partial === "function" ? partial.call(validator) : validator;
+}
+
+/*
+ * Checks the body before the handler. It runs inside per-endpoint middleware too, so auth still answers
+ * before validation.
+ */
+function withBodySchema(check: StandardSchemaV1, handler: Handler): Handler {
+  const wrapped = getWrappedHandler(handler);
+
+  if (wrapped) {
+    return composeMiddleware(wrapped.middleware, withBodySchema(check, wrapped.handler));
+  }
+
   return async (ctx) => handler({ ...ctx, body: await validateBody(check, ctx.body) });
 }
 
@@ -317,8 +436,10 @@ function readMiddlewareModule(
       message: "middleware files must have a default export",
       hint: "export default defineMiddleware(async (ctx, next) => { await next(); })",
     });
+
     return undefined;
   }
+
   return readMiddlewareValue(file, mod.default, "default export", problems);
 }
 
@@ -331,25 +452,31 @@ function readMiddlewareValue(
   if (value === undefined) return undefined;
   const list = Array.isArray(value) ? value : [value];
   const invalid = list.findIndex((item) => typeof item !== "function");
+
   if (invalid !== -1) {
     problems.push({
       file,
       message: `${label} must be a middleware function or an array of them, got ${typeOf(list[invalid])}${Array.isArray(value) ? ` at index ${invalid}` : ""}`,
     });
+
     return undefined;
   }
+
   return list as Middleware[];
 }
 
 function allowedMethods(methods: readonly HttpMethod[]): HttpMethod[] {
   const allow = new Set(methods);
+
   if (allow.has("GET")) allow.add("HEAD");
   allow.add("OPTIONS");
+
   return HTTP_METHODS.filter((m) => allow.has(m));
 }
 
 function typeOf(value: unknown): string {
   if (value === null) return "null";
   if (Array.isArray(value)) return "array";
+
   return typeof value;
 }

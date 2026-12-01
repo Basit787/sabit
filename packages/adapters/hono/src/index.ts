@@ -45,6 +45,7 @@ export interface HonoRoutesOptions extends SecurityOptions {
 // The client's IP on @hono/node-server; other runtimes share one rate-limit bucket.
 function clientAddress(c: Context): string | undefined {
   const env = c.env as { incoming?: { socket?: { remoteAddress?: string } } } | undefined;
+
   return env?.incoming?.socket?.remoteAddress;
 }
 
@@ -59,14 +60,18 @@ export function registerRoutes<E extends Env, S extends Schema, B extends string
 ): Hono<E, S, B> {
   const run = createRunner(options);
   const bodyLimit = options.bodyLimit ?? DEFAULT_BODY_LIMIT;
+
   for (const route of routes) {
     const methods = new Set<HttpMethod>([...route.methods, ...fallbackMethods(route)]);
+
     if (methods.delete("HEAD")) methods.add("GET");
     const handler = createHandler(route, run, bodyLimit);
+
     for (const path of formatPaths(route, honoDialect)) {
       app.on([...methods], path, handler);
     }
   }
+
   return app;
 }
 
@@ -83,6 +88,7 @@ function createHandler(route: ResolvedRoute, run: RouteRunner, bodyLimit: number
         body: await readBody(c, method, bodyLimit),
         raw,
       });
+
       return outcomeToResponse(await run(route, method, ctx, clientAddress(c)));
     } catch (error) {
       if (isHttpError(error)) return outcomeToResponse(errorOutcome(error));
@@ -97,23 +103,29 @@ function createHandler(route: ResolvedRoute, run: RouteRunner, bodyLimit: number
  */
 async function readBody(c: Context, method: HttpMethod, limit: number): Promise<unknown> {
   const stream = c.req.raw.body;
+
   if (method === "GET" || method === "HEAD" || stream === null) return undefined;
   const readText = () => readTextWithLimit(stream, c.req.header("content-length"), limit);
   const type = (c.req.header("content-type") ?? "").split(";")[0]?.trim().toLowerCase() ?? "";
 
   if (type === "application/json" || type.endsWith("+json")) {
     const text = await readText();
+
     if (text === "") return undefined;
+
     try {
       return JSON.parse(text);
     } catch {
       throw new HttpError(400, "Malformed JSON body");
     }
   }
+
   if (type === "application/x-www-form-urlencoded") {
     return queryFromSearchParams(new URLSearchParams(await readText()));
   }
+
   if (type.startsWith("text/")) return readText();
+
   return undefined;
 }
 
@@ -125,6 +137,7 @@ export function getHono(ctx: RouteContext): Context {
   if (ctx.raw.framework !== "hono") {
     throw new Error(`getHono() called for a request handled by ${ctx.raw.framework}`);
   }
+
   return (ctx.raw as HonoPlatform).context;
 }
 
