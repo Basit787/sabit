@@ -24,6 +24,7 @@
     "start:prod": "node dist/main",
     "routes": "nest build && sabit routes --routes dist/routes",
     "lint": "oxlint --type-aware src/ test/",
+    "lint:fix": "oxlint --type-aware --fix src/ test/",
     "test": "sabit generate && vitest run",
     "test:watch": "vitest",
     "test:cov": "vitest run --coverage",

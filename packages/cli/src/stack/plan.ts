@@ -4,8 +4,13 @@ import { addBetterAuthModels, betterAuthPlan, jwtPlan } from "./auth.ts";
 import { EXTRA_PLANS } from "./extras.ts";
 import { ORM_PLANS } from "./orms.ts";
 import { addProductsExample } from "./products.ts";
-import { REPOSITORY_PATTERN_SUFFIX, repositoryFile, repositoryPatternFile } from "./repository.ts";
-import { addRoles } from "./roles.ts";
+import {
+  REPOSITORY_PATHS,
+  REPOSITORY_PATTERN_SUFFIX,
+  repositoryFile,
+  repositoryPatternFile,
+} from "./repository.ts";
+import { addDatabaseRoles } from "./roles.ts";
 import type { Orm, Stack, StackContext, StackPlan } from "./types.ts";
 import { addAccountFields } from "./users.ts";
 
@@ -38,13 +43,8 @@ export function planStack(stack: Stack, context: StackContext): StackPlan {
     plan.files.push(
       ["src/lib/db/repository.ts", repositoryFile(stack.orm, stack.database, context.ext)],
       [
-        `src/lib/db/users${REPOSITORY_PATTERN_SUFFIX}`,
-        repositoryPatternFile(
-          stack.orm,
-          "users",
-          { repository: "./repository", models: "./models" },
-          context.ext,
-        ),
+        `src/routes/users/users${REPOSITORY_PATTERN_SUFFIX}`,
+        repositoryPatternFile(stack.orm, "users", REPOSITORY_PATHS, ""),
       ],
     );
   }
@@ -55,7 +55,10 @@ export function planStack(stack: Stack, context: StackContext): StackPlan {
   if (stack.auth === "jwt") jwtPlan(plan, context, stack.orm, stack.database);
   if (stack.auth === "better-auth") betterAuthPlan(plan, context, stack.orm, stack.database);
   if (stack.auth) addAccessRuleStore(plan, stack.orm, context.ext);
-  if (stack.auth) addRoles(plan, stack.orm, context.ext);
+  // After the auth files, which it extends with permissions.
+  if (stack.auth && stack.orm && stack.roles === "database") {
+    addDatabaseRoles(plan, stack.orm, context.ext);
+  }
   plan.files.unshift([
     "src/lib/config/env.ts",
     envFile(plan.env.map((line) => line.split("=")[0] as string)),

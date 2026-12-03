@@ -3,7 +3,7 @@ import { existsSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 
 import type { Command, Output } from "../command.ts";
-import { dbSync, runDbSync, watchDbSync } from "../db-sync.ts";
+import { dbSync, runDbSync } from "../db-sync.ts";
 import { isProduction, resolveRoutesDir } from "../project.ts";
 import { startRouteWatcher } from "../route-watcher.ts";
 
@@ -60,7 +60,6 @@ export const dev: Command = {
     const sync = dbSync(cwd);
 
     if (sync) runDbSync(cwd, sync, out);
-    const syncWatcher = sync ? watchDbSync(cwd, sync, out) : undefined;
 
     const routesDir = resolveRoutesDir(cwd, flags.routes as string | undefined);
     const watcher = await startRouteWatcher({
@@ -82,7 +81,6 @@ export const dev: Command = {
       return await waitForExit(child, out);
     } finally {
       watcher.close();
-      syncWatcher?.close();
     }
   },
 };

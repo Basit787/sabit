@@ -10,18 +10,18 @@ export function appMiddlewareFile(
     .map(([pattern, rule]) => `  ${JSON.stringify(pattern)}: ${rule},\n`)
     .join("");
 
-  return `import { type AuthExport, checkAccess, type Middleware } from "@sabit/router";
+  return `import { checkAccess, type Middleware } from "@sabit/router";
 import { accessFor, currentUser } from "./lib/auth/index${ext}";
+import type { Access } from "./lib/auth/roles${ext}";
 import type { RoutePattern } from "./sabit.route${ext}";
 import { toHttpError } from "./lib/http-errors${ext}";
 
 /*
- * Who may call each route (RoutePattern lists them all): false = public, true = signed in,
- * "products:delete" = that permission (a colon; roles get permissions in src/lib/auth/roles.ts),
- * "admin" = that role, { GET: false, DELETE: "products:delete" } = per method. A route or method left out
- * needs a signed-in user; only false is public. No user: 401; no role: 403.
+ * Who may call each route (RoutePattern lists them all): false = public, true = signed in, "admin" or
+ * ["admin", "manager"] = those roles (only names from ROLES in src/lib/auth/roles.ts), { GET: false,
+ * DELETE: "admin" } = per method. Left out = signed in; only false is public. No user: 401; no role: 403.
  */
-export const access: Partial<Record<RoutePattern, AuthExport>> = {
+export const access: Partial<Record<RoutePattern, Access>> = {
 ${entries}  ${ACCESS_MARKER}
 };
 

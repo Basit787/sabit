@@ -112,6 +112,8 @@ export interface ComposeServices {
   readonly database?: Database | undefined;
   readonly services: readonly Service[];
   readonly localRegistry?: boolean;
+  // The app also serves WebSockets on port 3001 (WS_PORT).
+  readonly websocket?: boolean;
 }
 
 /*
@@ -213,7 +215,7 @@ const map = (key: string, items: readonly string[], indent = "    ") =>
  */
 export function composeFile(
   name: string,
-  { app, database, services, localRegistry }: ComposeServices,
+  { app, database, services, localRegistry, websocket }: ComposeServices,
 ): string {
   const specs = serviceSpecs(databaseName(name));
   const chosen = [...(database ? [database] : []), ...services];
@@ -236,7 +238,7 @@ export function composeFile(
         (localRegistry
           ? list("extra_hosts", ['"host.docker.internal:host-gateway"'], "      ")
           : "") +
-        list("ports", ['"127.0.0.1:3000:3000"']) +
+        list("ports", ['"127.0.0.1:3000:3000"', ...(websocket ? ['"127.0.0.1:3001:3001" # WebSocket'] : [])]) +
         list("volumes", [".:/app", "/app/node_modules"]) +
         map(
           "environment",

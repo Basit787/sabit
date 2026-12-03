@@ -20,10 +20,10 @@ never a second version, wrapper or "V2" beside an existing one, auth/ownership
 checks above all. Don't merge existing duplicates unless asked (`W1`).
 Why: new parallel code drifted from the original and blocked working features.
 
-### W5 Verify by running, not reading
-`pnpm typecheck` and the affected package's `pnpm test` (adapter or router
-behavior: the conformance suite), `pnpm lint` (`C8`); CLI changes: run the
-built CLI on a scratch project. Name the check in a few words.
+### W5 Implement and stop; the user tests
+Make the change and stop: no typecheck, test, lint, build or scratch-project
+runs, and never re-run a check. Run one only when the user asks for it.
+Why: the user tests everything; repeated checks wasted tokens.
 
 ### W6 Check against `main` before done
 `git diff main --stat`; look for imports of deleted files, comments pointing at
@@ -69,11 +69,11 @@ every caller, logs), answer from data. Debug triggers fix (`W13`); report
 triggers change no code. Everything else stays on `W11`.
 
 ### W15 A pasted curl is a go-ahead
-For a feature with a `claude/<feature>/` folder: code + type-check in one turn,
+For a feature with a `claude/<feature>/` folder: code in one turn,
 no approval stops. Amend its docs only if the user mentions them (`W10`).
 
 ### W16 "Remove / update / add this" — nothing else
-Make it, fix broken imports and callers, type-check, stop. No doc edits, no
+Make it, fix broken imports and callers, stop. No doc edits, no
 neighbouring rewrites.
 
 ### W17 Plainest code, one step ahead
@@ -120,8 +120,7 @@ approval.
 
 ### W23 "Make it exactly like X" is a copy job
 Strip `data:`/base64 and SVGs with a one-off script, read the reference once,
-copy CSS/markup verbatim, map only data slots to existing fields, type-check
-once. No re-deriving, version comparisons or doc/git digging; a handful of
+copy CSS/markup verbatim, map only data slots to existing fields. No re-deriving, version comparisons or doc/git digging; a handful of
 calls. Ask only if a slot has no source.
 
 ### W24 Cosmetic tweak is one edit

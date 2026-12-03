@@ -1,10 +1,14 @@
-import { REPOSITORY_PATTERN_SUFFIX, repositoryPatternFile } from "./repository.ts";
+import {
+  REPOSITORY_PATHS,
+  REPOSITORY_PATTERN_SUFFIX,
+  repositoryPatternFile,
+} from "./repository.ts";
 import type { Orm, StackPlan } from "./types.ts";
 
 // The rules of the admin-only routes that manage access rules: always from src/middleware.ts.
 export const ACCESS_ADMIN_RULES: Record<string, string> = {
-  "/admin/access": '"access:manage"',
-  "/admin/access/[id]": '"access:manage"',
+  "/admin/access": '"admin"',
+  "/admin/access/[id]": '"admin"',
 };
 
 /*
@@ -149,13 +153,8 @@ export const AccessRuleModel = getModelForClass(AccessRule);
 
   plan.files.push(
     [
-      `src/lib/db/access-rules${REPOSITORY_PATTERN_SUFFIX}`,
-      repositoryPatternFile(
-        orm,
-        "access-rules",
-        { repository: "./repository", models: "./models" },
-        ext,
-      ),
+      `src/routes/admin/access/access-rules${REPOSITORY_PATTERN_SUFFIX}`,
+      repositoryPatternFile(orm, "access-rules", REPOSITORY_PATHS, ""),
     ],
     ["src/lib/auth/access.ts", databaseAccessFile(ext)],
     ["src/routes/admin/access/api.ts", accessRulesRoute(ext)],
@@ -175,7 +174,7 @@ export const accessFor = async (_ctx: RouteContext, rule: AuthExport | undefined
 
 function databaseAccessFile(_ext: string): string {
   return `import type { AuthExport, RouteContext } from "@sabit/router";
-import { accessRuleRepository } from "@/lib/db/access-rules.repository.pattern";
+import { accessRuleRepository } from "@/routes/admin/access/access-rules.repository";
 
 /*
  * Access rules admins change at runtime (/admin/access), kept in the database. A rule replaces the
@@ -234,7 +233,8 @@ export async function accessFor(
 
 function accessRulesRoute(_ext: string): string {
   return `import { clearAccessCache, MANAGED_ROUTES } from "@/lib/auth/access";
-import { accessRuleRepository } from "@/lib/db/access-rules.repository.pattern";
+import { roleExists } from "@/lib/auth/roles";
+import { accessRuleRepository } from "@/routes/admin/access/access-rules.repository";
 import { asyncHandler } from "@/lib/async-handler";
 import { badRequest } from "@/lib/http-errors";
 import type { Context } from "@/sabit.route";
@@ -248,14 +248,20 @@ export const GET = asyncHandler(async () => {
 
 /*
  * PUT /admin/access: { route: "/products", method: "DELETE" or "*", rule: "public" | "signed-in" |
- * "admin" | "admin,editor" | "products:delete" } (admin/access/schema.ts; a rule with a colon is a
- * permission). Replaces that route and method's rule.
+ * "admin" | "admin,manager" } (admin/access/schema.ts; roles from src/lib/auth/roles.ts). Replaces
+ * that route and method's rule.
  */
 export const PUT = asyncHandler(async ({ body }: Context<"/admin/access", "PUT">) => {
   const { route, method, rule } = body;
 
   if (MANAGED_ROUTES.test(route)) {
     badRequest("The rules of /admin/access are set in src/middleware.ts");
+  }
+  // Every role the rule names must exist; names with a colon are permissions.
+  for (const name of rule === "public" || rule === "signed-in" ? [] : rule.split(",")) {
+    if (!name.includes(":") && !(await roleExists(name.trim()))) {
+      badRequest(\`There's no role \${name.trim()} (src/lib/auth/roles.ts)\`);
+    }
   }
 
   const existing = await accessRuleRepository.findOne({ route, method });
@@ -285,14 +291,14 @@ export default defineSchema({
     required: true,
     trim: true,
     match: /^(public|signed-in|[\\w:*-]+(,[\\w:*-]+)*)$/,
-    example: "products:delete",
+    example: "admin,manager",
   },
 });
 `;
 
 function accessRuleItemRoute(_ext: string): string {
   return `import { clearAccessCache } from "@/lib/auth/access";
-import { accessRuleRepository } from "@/lib/db/access-rules.repository.pattern";
+import { accessRuleRepository } from "@/routes/admin/access/access-rules.repository";
 import { asyncHandler } from "@/lib/async-handler";
 import { notFound } from "@/lib/http-errors";
 import type { Context } from "@/sabit.route";

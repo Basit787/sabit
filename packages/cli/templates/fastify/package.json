@@ -13,7 +13,8 @@
     "routes": "sabit routes",
     "test": "sabit generate && vitest run",
     "format": "prettier . --write",
-    "lint": "eslint src"
+    "lint": "eslint src",
+    "lint:fix": "eslint src --fix"
   },
   "dependencies": {
     "@fastify/cors": "^11.4.3",

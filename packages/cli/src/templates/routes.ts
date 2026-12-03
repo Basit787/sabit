@@ -1,4 +1,4 @@
-import { capitalize, displayPath, type ResourceNames, resourceNames } from "./names.ts";
+import { capitalize, displayPath, type ResourceNames } from "./names.ts";
 
 // `users/schema.ts`: what a user looks like; bodies in this folder are checked against it.
 // The marker line of a schema.ts made with defineSchemas: sabit lists new endpoints above it.
@@ -55,8 +55,8 @@ ${endpoints.map(([pattern, methods]) => schemaEntry(pattern, methods)).join("")}
  */
 export function authExport(value: string): string {
   return `
-// Who may call what: true = any signed-in user, "orders:delete" = that permission
-// (roles in src/lib/auth/roles.ts), "admin" = that role. Leave a method out to make it public.
+// Who may call what: true = any signed-in user, "admin" or ["admin", "manager"] = those roles
+// (src/lib/auth/roles.ts). Leave a method out to make it public.
 export const auth = ${value};
 `;
 }
@@ -118,7 +118,7 @@ import { asyncHandler } from "${handler}";
 import { notFound } from "${handler.replace("async-handler", "http-errors")}";
 import type { Context } from "${handler.replace("lib/async-handler", "sabit.route")}";
 import { ${data} } from "../api${ext}";
-${auth ? authExport(`{ PUT: true, PATCH: true, DELETE: "${data}:delete" }`) : ""}
+${auth ? authExport('{ PUT: true, PATCH: true, DELETE: "admin" }') : ""}
 // GET ${url}: get one ${label}
 export const GET = asyncHandler(({ params }: Context<"${pattern}">) => {
   return find(params.${param});
@@ -150,13 +150,6 @@ function find(${param}: string) {
 `;
 }
 
-// The resource a dynamic route belongs to, for its permission: `orders` for /orders/[orderId].
-function ownerOf(pattern: string): string {
-  const folders = pattern.split("/").filter((part) => part && !/^[[(]/.test(part));
-
-  return resourceNames(folders.at(-1) ?? "items").data;
-}
-
 // A dynamic folder created on its own (e.g. `orders/[orderId]`): standalone handlers.
 export function standaloneItemRoute(
   pattern: string,
@@ -170,7 +163,7 @@ export function standaloneItemRoute(
 import { asyncHandler } from "${handler}";
 
 type Context = RouteContext<"${pattern}">;
-${auth ? authExport(`{ PATCH: true, DELETE: "${ownerOf(pattern)}:delete" }`) : ""}
+${auth ? authExport('{ PATCH: true, DELETE: "admin" }') : ""}
 // GET ${url}
 export const GET = asyncHandler(async ({ params }: Context) => {
   // TODO: load the item

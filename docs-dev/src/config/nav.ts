@@ -88,15 +88,25 @@ export const nav: NavSection[] = [
         description: "Add real sign-in with sabit setup auth — Custom JWT or Better Auth.",
       },
       {
-        title: "Message queues",
+        title: "Queues & services",
         slug: "setup/queues",
         description:
-          "Add one queue — RabbitMQ, Kafka, Redis, SQS or NATS — and use it from a route.",
+          "Redis, BullMQ jobs, Kafka topics and consumers, RabbitMQ queues and exchanges, and email.",
+      },
+      {
+        title: "WebSocket",
+        slug: "setup/websocket",
+        description: "Real-time messages and rooms, signed in with the API's tokens.",
       },
       {
         title: "Docker",
         slug: "setup/docker",
-        description: "Containerize your API with a generated Dockerfile and compose file.",
+        description: "A Dockerfile and docker-compose.yml for your project's database and services.",
+      },
+      {
+        title: "Deploy",
+        slug: "setup/deployment",
+        description: "Build, set the environment, apply migrations and run in production.",
       },
     ],
   },

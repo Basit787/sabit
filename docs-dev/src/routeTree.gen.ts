@@ -29,8 +29,10 @@ import { Route as DocsAdaptersFastifyRouteRouteImport } from './routes/docs/adap
 import { Route as DocsAdaptersHonoRouteRouteImport } from './routes/docs/adapters/hono/route'
 import { Route as DocsAdaptersNestjsRouteRouteImport } from './routes/docs/adapters/nestjs/route'
 import { Route as DocsSetupAuthRouteRouteImport } from './routes/docs/setup/auth/route'
+import { Route as DocsSetupDeploymentRouteRouteImport } from './routes/docs/setup/deployment/route'
 import { Route as DocsSetupDockerRouteRouteImport } from './routes/docs/setup/docker/route'
 import { Route as DocsSetupQueuesRouteRouteImport } from './routes/docs/setup/queues/route'
+import { Route as DocsSetupWebsocketRouteRouteImport } from './routes/docs/setup/websocket/route'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -137,6 +139,12 @@ const DocsSetupAuthRouteRoute = DocsSetupAuthRouteRouteImport.update({
   path: '/setup/auth',
   getParentRoute: () => DocsRouteRoute,
 } as any)
+const DocsSetupDeploymentRouteRoute =
+  DocsSetupDeploymentRouteRouteImport.update({
+    id: '/setup/deployment',
+    path: '/setup/deployment',
+    getParentRoute: () => DocsRouteRoute,
+  } as any)
 const DocsSetupDockerRouteRoute = DocsSetupDockerRouteRouteImport.update({
   id: '/setup/docker',
   path: '/setup/docker',
@@ -145,6 +153,11 @@ const DocsSetupDockerRouteRoute = DocsSetupDockerRouteRouteImport.update({
 const DocsSetupQueuesRouteRoute = DocsSetupQueuesRouteRouteImport.update({
   id: '/setup/queues',
   path: '/setup/queues',
+  getParentRoute: () => DocsRouteRoute,
+} as any)
+const DocsSetupWebsocketRouteRoute = DocsSetupWebsocketRouteRouteImport.update({
+  id: '/setup/websocket',
+  path: '/setup/websocket',
   getParentRoute: () => DocsRouteRoute,
 } as any)
 
@@ -169,8 +182,10 @@ export interface FileRoutesByFullPath {
   '/docs/adapters/hono': typeof DocsAdaptersHonoRouteRoute
   '/docs/adapters/nestjs': typeof DocsAdaptersNestjsRouteRoute
   '/docs/setup/auth': typeof DocsSetupAuthRouteRoute
+  '/docs/setup/deployment': typeof DocsSetupDeploymentRouteRoute
   '/docs/setup/docker': typeof DocsSetupDockerRouteRoute
   '/docs/setup/queues': typeof DocsSetupQueuesRouteRoute
+  '/docs/setup/websocket': typeof DocsSetupWebsocketRouteRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -192,8 +207,10 @@ export interface FileRoutesByTo {
   '/docs/adapters/hono': typeof DocsAdaptersHonoRouteRoute
   '/docs/adapters/nestjs': typeof DocsAdaptersNestjsRouteRoute
   '/docs/setup/auth': typeof DocsSetupAuthRouteRoute
+  '/docs/setup/deployment': typeof DocsSetupDeploymentRouteRoute
   '/docs/setup/docker': typeof DocsSetupDockerRouteRoute
   '/docs/setup/queues': typeof DocsSetupQueuesRouteRoute
+  '/docs/setup/websocket': typeof DocsSetupWebsocketRouteRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -217,8 +234,10 @@ export interface FileRoutesById {
   '/docs/adapters/hono': typeof DocsAdaptersHonoRouteRoute
   '/docs/adapters/nestjs': typeof DocsAdaptersNestjsRouteRoute
   '/docs/setup/auth': typeof DocsSetupAuthRouteRoute
+  '/docs/setup/deployment': typeof DocsSetupDeploymentRouteRoute
   '/docs/setup/docker': typeof DocsSetupDockerRouteRoute
   '/docs/setup/queues': typeof DocsSetupQueuesRouteRoute
+  '/docs/setup/websocket': typeof DocsSetupWebsocketRouteRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -243,8 +262,10 @@ export interface FileRouteTypes {
     | '/docs/adapters/hono'
     | '/docs/adapters/nestjs'
     | '/docs/setup/auth'
+    | '/docs/setup/deployment'
     | '/docs/setup/docker'
     | '/docs/setup/queues'
+    | '/docs/setup/websocket'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -266,8 +287,10 @@ export interface FileRouteTypes {
     | '/docs/adapters/hono'
     | '/docs/adapters/nestjs'
     | '/docs/setup/auth'
+    | '/docs/setup/deployment'
     | '/docs/setup/docker'
     | '/docs/setup/queues'
+    | '/docs/setup/websocket'
   id:
     | '__root__'
     | '/'
@@ -290,8 +313,10 @@ export interface FileRouteTypes {
     | '/docs/adapters/hono'
     | '/docs/adapters/nestjs'
     | '/docs/setup/auth'
+    | '/docs/setup/deployment'
     | '/docs/setup/docker'
     | '/docs/setup/queues'
+    | '/docs/setup/websocket'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -441,6 +466,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DocsSetupAuthRouteRouteImport
       parentRoute: typeof DocsRouteRoute
     }
+    '/docs/setup/deployment': {
+      id: '/docs/setup/deployment'
+      path: '/setup/deployment'
+      fullPath: '/docs/setup/deployment'
+      preLoaderRoute: typeof DocsSetupDeploymentRouteRouteImport
+      parentRoute: typeof DocsRouteRoute
+    }
     '/docs/setup/docker': {
       id: '/docs/setup/docker'
       path: '/setup/docker'
@@ -453,6 +485,13 @@ declare module '@tanstack/react-router' {
       path: '/setup/queues'
       fullPath: '/docs/setup/queues'
       preLoaderRoute: typeof DocsSetupQueuesRouteRouteImport
+      parentRoute: typeof DocsRouteRoute
+    }
+    '/docs/setup/websocket': {
+      id: '/docs/setup/websocket'
+      path: '/setup/websocket'
+      fullPath: '/docs/setup/websocket'
+      preLoaderRoute: typeof DocsSetupWebsocketRouteRouteImport
       parentRoute: typeof DocsRouteRoute
     }
   }
@@ -477,8 +516,10 @@ interface DocsRouteRouteChildren {
   DocsAdaptersHonoRouteRoute: typeof DocsAdaptersHonoRouteRoute
   DocsAdaptersNestjsRouteRoute: typeof DocsAdaptersNestjsRouteRoute
   DocsSetupAuthRouteRoute: typeof DocsSetupAuthRouteRoute
+  DocsSetupDeploymentRouteRoute: typeof DocsSetupDeploymentRouteRoute
   DocsSetupDockerRouteRoute: typeof DocsSetupDockerRouteRoute
   DocsSetupQueuesRouteRoute: typeof DocsSetupQueuesRouteRoute
+  DocsSetupWebsocketRouteRoute: typeof DocsSetupWebsocketRouteRoute
 }
 
 const DocsRouteRouteChildren: DocsRouteRouteChildren = {
@@ -500,8 +541,10 @@ const DocsRouteRouteChildren: DocsRouteRouteChildren = {
   DocsAdaptersHonoRouteRoute: DocsAdaptersHonoRouteRoute,
   DocsAdaptersNestjsRouteRoute: DocsAdaptersNestjsRouteRoute,
   DocsSetupAuthRouteRoute: DocsSetupAuthRouteRoute,
+  DocsSetupDeploymentRouteRoute: DocsSetupDeploymentRouteRoute,
   DocsSetupDockerRouteRoute: DocsSetupDockerRouteRoute,
   DocsSetupQueuesRouteRoute: DocsSetupQueuesRouteRoute,
+  DocsSetupWebsocketRouteRoute: DocsSetupWebsocketRouteRoute,
 }
 
 const DocsRouteRouteWithChildren = DocsRouteRoute._addFileChildren(

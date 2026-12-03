@@ -2,7 +2,7 @@ import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { readState, STATE_FILE, sha, writeState } from "./features/detect.ts";
+import { readState, sha, writeState } from "./features/detect.ts";
 
 /*
  * Formats files with the project's own formatter (Biome when biome.json is there, else Prettier), so
@@ -33,7 +33,7 @@ export function formatFiles(dir: string, paths: readonly string[]): boolean {
 
 /*
  * Formats a project after sabit wrote to it: `everything` for a new project, else only the files sabit
- * wrote that you haven't changed since. Their fingerprints in .sabit/state.json follow the formatting, so a
+ * wrote that you haven't changed since. Their fingerprints in sabit's state follow the formatting, so a
  * formatted file still counts as sabit's and `sabit setup` may update it later.
  */
 export function formatProject(dir: string, everything = false): void {
@@ -50,6 +50,4 @@ export function formatProject(dir: string, everything = false): void {
     for (const file of ours) state.files[file] = sha(readFileSync(join(dir, file), "utf8"));
     writeState(dir, state);
   }
-
-  formatFiles(dir, [STATE_FILE]);
 }

@@ -80,7 +80,7 @@ export default defineMiddleware(async (ctx, next) => {
 };`}</Code>
       <ul>
         <li>
-          <C>currentUser</C> reads the <C>access_token</C> cookie or{" "}
+          <C>currentUser</C> reads the <C>accessToken</C> cookie or{" "}
           <C>Authorization: Bearer &lt;token&gt;</C>. No token means no user. An invalid or expired
           token answers <C>401</C>.
         </li>
@@ -102,7 +102,7 @@ export default defineMiddleware(async (ctx, next) => {
       <Code
         title="src/middleware.ts"
         lang="ts"
-      >{`export const access: Partial<Record<RoutePattern, AuthExport>> = {
+      >{`export const access: Partial<Record<RoutePattern, Access>> = {
   "/products": { GET: false, POST: true },               // anyone reads, signed-in users create
   "/products/[id]": { GET: false, DELETE: "admin" },     // only admins delete
   "/reports": ["admin", "manager"],                      // either role, every method
@@ -163,60 +163,83 @@ export default defineMiddleware(async (ctx, next) => {
   -H 'authorization: Bearer <admin token>' \\
   -H 'content-type: application/json' -d '{"role":"admin"}'`}</Code>
       <p>
-        The allowed roles are the <C>enum</C> in <C>src/routes/users/schema.ts</C>. Add one there (
-        <C>["user", "manager", "admin"]</C>) and use it in the access list. Anything else is refused
-        with <C>400</C>:
+        The allowed roles are the <C>ROLES</C> list in <C>src/lib/auth/roles.ts</C>, which{" "}
+        <C>users/schema.ts</C> uses for <C>role</C>. Any other role is refused with a 400:
       </p>
-      <Code lang="json">{`{ "error": { "status": 400, "message": "Validation failed", "details": { "issues": [
-  { "in": "body", "path": ["role"], "message": "Invalid option: expected one of \\"user\\"|\\"admin\\"" }
-] } } }`}</Code>
+      <Code lang="json">{`{
+  "error": {
+    "status": 400,
+    "message": "Validation failed",
+    "details": {
+      "issues": [
+        {
+          "in": "body",
+          "path": ["role"],
+          "message": "Invalid option: expected one of \\"admin\\"|\\"manager\\"|\\"user\\""
+        }
+      ]
+    }
+  }
+}`}</Code>
       <p>
-        With <C>--auth jwt</C> the role is inside the access token, so a changed role takes effect
-        at the next refresh (at most 15 minutes).
+        With <C>--auth jwt</C> the token carries only the user's id (<C>sub</C>); the account is
+        loaded on every request, so a changed role applies at once.
       </p>
 
-      <H2>Roles and permissions</H2>
+      <H2>Add a role</H2>
       <p>
-        A rule can name a <strong>permission</strong> instead of a role: anything with a colon (
-        <C>"products:delete"</C>). Each role has a list of permissions, and signed-in users get
-        their role's list in <C>ctx.state.user.permissions</C>.
+        Every role is in one list. Add yours there and it can be used everywhere; a name that isn't
+        in the list is a type error in the access list and a <C>400</C> from the API.
       </p>
-      <Table
-        head={["Permission", "Allows"]}
-        rows={[
-          [<C key="a">products:delete</C>, "that one action"],
-          [<C key="b">products:*</C>, "every action on products"],
-          [<C key="c">*</C>, "everything (the built-in admin role)"],
-        ]}
-      />
-      <p>
-        Generated projects use permissions, not a fixed <C>"admin"</C>: <C>/users</C> needs{" "}
-        <C>users:manage</C>, deleting a product needs <C>products:delete</C>, and{" "}
-        <C>/admin/roles</C> needs <C>roles:manage</C>. <C>admin</C> (every permission) and{" "}
-        <C>user</C> (none) are built in. With a database, create more roles without a deploy:
-      </p>
-      <Code lang="sh">{`# A role that manages the catalog
-curl -X POST localhost:3000/admin/roles -H 'authorization: Bearer <admin token>' \\
-  -H 'content-type: application/json' \\
-  -d '{"name":"editor","permissions":["products:*","orders:read"]}'
-
-# Give it to someone (unknown roles answer 400)
-curl -X PATCH localhost:3000/users/<id> -H 'authorization: Bearer <admin token>' \\
-  -H 'content-type: application/json' -d '{"role":"editor"}'`}</Code>
+      <Code title="src/lib/auth/roles.ts" lang="ts">{`export const ROLES = ["admin", "manager", "user"] as const;
+export type Role = (typeof ROLES)[number];`}</Code>
+      <Code title="src/middleware.ts" lang="ts">{`export const access: Partial<Record<RoutePattern, Access>> = {
+  "/products": { GET: false, POST: "manager" },
+  "/products/[id]": { GET: false, PATCH: ["admin", "manager"], DELETE: "admin" },
+  "/users": "admin",
+  "/reports": "editor", // type error until "editor" is in ROLES
+};`}</Code>
       <ul>
         <li>
-          Roles live in <C>src/lib/auth/roles.ts</C>: the built-in ones, and with a database the{" "}
-          <C>roles</C> table (cached 30 seconds; a change through <C>/admin/roles</C> applies at
-          once). Without a database, edit <C>DEFAULT_ROLES</C> there.
-        </li>
-        <li>
-          <C>admin</C> can't be changed or deleted, so nobody gets locked out.
+          Generated routes: reads are public, writes need a signed-in user, deletes need{" "}
+          <C>admin</C>. <C>/users</C> and <C>/admin/access</C> are <C>admin</C>-only.
         </li>
         <li>
           With Better Auth, its own admin endpoints behind <C>/users</C> still require the{" "}
           <C>admin</C> role.
         </li>
       </ul>
+
+      <H2>Roles in the database</H2>
+      <p>
+        Pick <strong>In the database</strong> when asked "Where do roles live?" (or pass{" "}
+        <C>--roles database</C>; needs auth and a database). Roles then get{" "}
+        <strong>permissions</strong>, admins create roles through <C>/admin/roles</C> without a
+        deploy, and a rule can name a permission (<C>"products:delete"</C>) as well as a built-in
+        role:
+      </p>
+      <Code title="src/middleware.ts" lang="ts">{`"/products/[id]": { GET: false, PATCH: "products:update", DELETE: ["admin", "products:delete"] },`}</Code>
+      <Code lang="sh">{`# A role that manages the catalog
+curl -X POST localhost:3000/admin/roles -H 'authorization: Bearer <admin token>' \\
+  -H 'content-type: application/json' \\
+  -d '{"name":"editor","permissions":["products:*"]}'
+
+# Give it to someone (unknown roles answer 400)
+curl -X PATCH localhost:3000/users/<id> -H 'authorization: Bearer <admin token>' \\
+  -H 'content-type: application/json' -d '{"role":"editor"}'`}</Code>
+      <Table
+        head={["Permission", "Allows"]}
+        rows={[
+          [<C key="a">products:delete</C>, "that one action"],
+          [<C key="b">products:*</C>, "every action on products"],
+          [<C key="c">*</C>, "everything (admin always has it)"],
+        ]}
+      />
+      <p>
+        <C>admin</C>, <C>manager</C> and <C>user</C> stay built in (<C>ROLES</C> in{" "}
+        <C>src/lib/auth/roles.ts</C>). Roles are cached for 30 seconds; a change through{" "}
+        <C>/admin/roles</C> applies at once.
+      </p>
 
       <H2>Change rules without a deploy</H2>
       <p>

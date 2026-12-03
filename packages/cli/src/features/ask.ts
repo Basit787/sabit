@@ -3,7 +3,7 @@ import * as prompts from "@clack/prompts";
 import type { AuthKind } from "../auth-files/index.ts";
 import type { Output } from "../command.ts";
 import type { Framework } from "../frameworks.ts";
-import { type Database, type Extra, ORMS, type Orm } from "../stack/index.ts";
+import { type Database, type Extra, ORMS, type Orm, type RolesStore } from "../stack/index.ts";
 import type { DockerChoice, Features } from "./types.ts";
 
 const EXTRAS: ReadonlyArray<{ value: Extra; label: string; hint: string }> = [
@@ -12,6 +12,7 @@ const EXTRAS: ReadonlyArray<{ value: Extra; label: string; hint: string }> = [
   { value: "kafka", label: "Kafka", hint: "event streaming (kafkajs)" },
   { value: "rabbitmq", label: "RabbitMQ", hint: "message broker (amqplib)" },
   { value: "mailpit", label: "Email", hint: "nodemailer; Mailpit catches mail in development" },
+  { value: "websocket", label: "WebSocket", hint: "real-time messages and rooms (ws), signed-in only" },
 ];
 
 const ORM_LABELS: Record<Orm, { label: string; hint: string }> = {
@@ -86,12 +87,29 @@ function featuresFromFlags(
     return undefined;
   }
 
+  const rolesFlag = flags.roles as string | undefined;
+
+  if (rolesFlag && !["code", "database"].includes(rolesFlag)) {
+    out.error(`Unknown --roles "${rolesFlag}". Choose: code, database`);
+
+    return undefined;
+  }
+
+  if (rolesFlag === "database" && !(auth && database)) {
+    out.error("Roles in the database need authentication and a database: add --auth and --db.");
+
+    return undefined;
+  }
+
+  const roles = installed.roles ?? (auth ? ((rolesFlag as RolesStore | undefined) ?? "code") : undefined);
+
   return {
     ...installed,
     database,
     orm,
     extras: [...new Set([...installed.extras, ...extras])],
     auth,
+    roles,
   };
 }
 
@@ -114,7 +132,7 @@ export async function askFeatures(options: {
   const fromFlags = featuresFromFlags(flags, installed, framework, out);
 
   if (!fromFlags) return undefined;
-  const flagged = ["db", "orm", "with", "auth"].some((f) => flags[f] !== undefined);
+  const flagged = ["db", "orm", "with", "auth", "roles"].some((f) => flags[f] !== undefined);
 
   if (!ask || (flagged && !options.preselected?.length)) return fromFlags;
 
@@ -231,6 +249,26 @@ export async function askFeatures(options: {
     }
   }
 
+  let roles = fromFlags.roles;
+
+  if (picked.includes("auth") && auth && database && !installed.roles && flags.roles === undefined) {
+    const answer = await prompts.select<RolesStore>({
+      message: "Where do roles live?",
+      options: [
+        { value: "code", label: "In code", hint: "a typed ROLES list in src/lib/auth/roles.ts" },
+        {
+          value: "database",
+          label: "In the database",
+          hint: "roles with permissions, managed through /admin/roles",
+        },
+      ],
+      initialValue: "code",
+    });
+
+    if (cancelled(answer)) return undefined;
+    roles = answer;
+  }
+
   let docker = fromFlags.docker;
 
   if (picked.includes("docker")) {
@@ -244,7 +282,7 @@ export async function askFeatures(options: {
     ...new Set([...fromFlags.extras, ...picked.filter((p) => EXTRAS.some((e) => e.value === p))]),
   ] as Extra[];
 
-  return { database, orm, extras, auth, docker };
+  return { database, orm, extras, auth, roles: auth ? (roles ?? "code") : undefined, docker };
 }
 
 // The Docker questions; each follow-up only when it applies. Undefined when cancelled.

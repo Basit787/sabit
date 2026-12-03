@@ -2,7 +2,7 @@ import type { AuthKind } from "../auth-files/index.ts";
 import type { Framework } from "../frameworks.ts";
 import type { PackageManager } from "../project.ts";
 import type { Alias } from "../scaffold.ts";
-import type { Database, Extra, Orm } from "../stack/index.ts";
+import type { Database, Extra, Orm, RolesStore } from "../stack/index.ts";
 
 export interface DockerChoice {
   readonly dockerfile: boolean;
@@ -16,6 +16,7 @@ export interface Features {
   readonly orm?: Orm | undefined;
   readonly extras: readonly Extra[];
   readonly auth?: AuthKind | undefined;
+  readonly roles?: RolesStore | undefined;
   readonly docker?: DockerChoice | undefined;
 }
 
@@ -35,7 +36,7 @@ export interface Project {
   readonly localRegistry: boolean;
 }
 
-// .sabit/state.json: the features installed and a fingerprint of every file sabit wrote.
+// sabit's state (kept outside the project): the features installed and a fingerprint of every file sabit wrote.
 export interface State {
   features: Features;
   files: Record<string, string>;

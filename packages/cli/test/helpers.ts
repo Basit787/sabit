@@ -6,6 +6,8 @@ import { afterAll } from "vitest";
 import type { Output } from "../src/index.ts";
 
 const root = fileURLToPath(new URL("./.tmp", import.meta.url));
+// sabit's state for test projects goes here, not into ~/.sabit.
+process.env.SABIT_HOME ??= `${root}/.sabit-home`;
 const created: string[] = [];
 
 /*

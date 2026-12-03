@@ -1,26 +1,97 @@
-import { REPOSITORY_PATTERN_SUFFIX, repositoryPatternFile } from "./repository.ts";
+import { REPOSITORY_PATHS, REPOSITORY_PATTERN_SUFFIX, repositoryPatternFile } from "./repository.ts";
 import type { Orm, StackPlan } from "./types.ts";
 
-const COMMENT =
-  "Roles and their permissions, managed through /admin/roles (src/lib/auth/roles.ts).";
+/*
+ * `src/lib/auth/roles.ts` when roles live in code: the one typed list of roles. The access list in
+ * src/middleware.ts and a user's role only accept names from it, so a typo is a type error.
+ */
+export const ROLES_FILE = `import type { HttpMethod } from "@sabit/router";
 
 /*
- * Roles for projects with auth: src/lib/auth/roles.ts (built-in admin and user, plus with a database
- * the Role model, its repository and /admin/roles). Access rules can then require a permission
- * ("products:delete") instead of naming roles, so a new role only needs the right permissions.
+ * Every role a user can have. Add yours here ("editor", ...), then use it in src/middleware.ts:
+ * { GET: false, POST: "manager", DELETE: ["admin", "manager"] }.
  */
-export function addRoles(plan: StackPlan, orm: Orm | undefined, ext: string): void {
-  if (!orm) {
-    plan.files.push(["src/lib/auth/roles.ts", STATIC_ROLES]);
+export const ROLES = ["admin", "manager", "user"] as const;
 
-    return;
-  }
+export type Role = (typeof ROLES)[number];
 
+// One method's rule: false = public, true = any signed-in user, a role, or any of these roles.
+export type Rule = boolean | Role | readonly Role[];
+
+// A route's rule: one for every method, or per method ({ GET: false, DELETE: "admin" }).
+export type Access = Rule | Partial<Record<HttpMethod, Rule>>;
+
+// Whether a role exists (PUT /admin/access checks the roles a rule names).
+export async function roleExists(name: string): Promise<boolean> {
+  return (ROLES as readonly string[]).includes(name);
+}
+`;
+
+const COMMENT = "Roles and their permissions, managed through /admin/roles (src/lib/auth/roles.ts).";
+
+// Who may call the roles endpoints (merged into src/middleware.ts's access list).
+export const ROLES_ACCESS: Record<string, string> = {
+  "/admin/roles": '"admin"',
+  "/admin/roles/[id]": '"admin"',
+};
+
+// `users/schema.ts` with database roles: any role name; PATCH /users/:id checks that it exists.
+export const DATABASE_ACCOUNTS_SCHEMA = `import { defineSchema } from "@sabit/schema";
+
+// What PATCH /users/:id may change. Anything else (password, email) is dropped.
+export default defineSchema({
+  name: { type: String, trim: true, minLength: 1, maxLength: 100, example: "Ada Lovelace" },
+  // A built-in role (ROLES) or one created through /admin/roles; checked when it's set.
+  role: { type: String, trim: true, match: /^[a-z][a-z0-9-]*$/, example: "editor" },
+});
+`;
+
+/*
+ * Roles in the database: the Role model (name, permissions), its repository, src/lib/auth/roles.ts
+ * (built-in roles plus the table, cached), /admin/roles, and signed-in users get their role's
+ * permissions so the access list can name a permission ("products:delete") as well as a role.
+ */
+export function addDatabaseRoles(plan: StackPlan, orm: Orm, ext: string): void {
   addRoleModel(plan, orm);
+  edit(plan, "src/lib/auth/session.ts", (content) =>
+    content
+      .replace(/((?:^import .*\n)+)/m, `$1import { permissionsFor } from "./roles${ext}";\n`)
+      .replace(
+        "    return { id: String(user.id), role: user.role };",
+        "    // What the user's role may do (src/lib/auth/roles.ts), for permission rules.\n    return { id: String(user.id), role: user.role, permissions: await permissionsFor(user.role) };",
+      )
+      .replace(
+        "    return { id: session.user.id, role };",
+        "    // What the role may do (src/lib/auth/roles.ts), for permission rules.\n    return { id: session.user.id, role, permissions: await permissionsFor(role) };",
+      ),
+  );
+  edit(plan, "src/routes/users/[id]/api.ts", (content) =>
+    content
+      .replace(
+        'import { asyncHandler } from "@/lib/async-handler";\n',
+        'import { asyncHandler } from "@/lib/async-handler";\nimport { roleExists } from "@/lib/auth/roles";\n',
+      )
+      .replace(
+        'import { notFound } from "@/lib/http-errors";',
+        'import { badRequest, notFound } from "@/lib/http-errors";',
+      )
+      .replace(
+        'import { roleExists } from "@/lib/auth/roles";\n\ntype',
+        'import { roleExists } from "@/lib/auth/roles";\nimport { badRequest } from "@/lib/http-errors";\n\ntype',
+      )
+      .replace(
+        "  const changes = body as Partial<NewUser>;\n",
+        "  const changes = body as Partial<NewUser>;\n\n  if (changes.role && !(await roleExists(changes.role))) badRequest(`There's no role ${changes.role}`);\n",
+      )
+      .replace(
+        "  const data = body as { name?: string; role?: string };\n",
+        "  const data = body as { name?: string; role?: string };\n\n  if (data.role && !(await roleExists(data.role))) badRequest(`There's no role ${data.role}`);\n",
+      ),
+  );
   plan.files.push(
     [
-      `src/lib/db/roles${REPOSITORY_PATTERN_SUFFIX}`,
-      repositoryPatternFile(orm, "roles", { repository: "./repository", models: "./models" }, ext),
+      `src/routes/admin/roles/roles${REPOSITORY_PATTERN_SUFFIX}`,
+      repositoryPatternFile(orm, "roles", REPOSITORY_PATHS, ""),
     ],
     ["src/lib/auth/roles.ts", DATABASE_ROLES],
     ["src/routes/admin/roles/api.ts", ROLES_ROUTE],
@@ -29,21 +100,16 @@ export function addRoles(plan: StackPlan, orm: Orm | undefined, ext: string): vo
   );
 }
 
-// Who may call the roles endpoints (merged into src/middleware.ts's access list).
-export const ROLES_ACCESS = {
-  "/admin/roles": '"roles:manage"',
-  "/admin/roles/[id]": '"roles:manage"',
-};
+// Rewrites one planned file's content.
+function edit(plan: StackPlan, file: string, change: (content: string) => string): void {
+  plan.files.forEach((entry, index) => {
+    if (entry[0] === file) plan.files[index] = [file, change(entry[1])];
+  });
+}
 
 function addRoleModel(plan: StackPlan, orm: Orm): void {
-  const edit = (file: string, change: (content: string) => string) => {
-    plan.files.forEach((entry, index) => {
-      if (entry[0] === file) plan.files[index] = [file, change(entry[1])];
-    });
-  };
-
   if (orm === "prisma") {
-    edit("prisma/schema.prisma", (content) => {
+    edit(plan, "prisma/schema.prisma", (content) => {
       const id = content.includes('provider = "mongodb"')
         ? 'String   @id @default(auto()) @map("_id") @db.ObjectId'
         : "String   @id @default(uuid())";
@@ -64,7 +130,7 @@ model Role {
   }
 
   if (orm === "drizzle") {
-    edit("src/lib/db/schema.ts", (content) => {
+    edit(plan, "src/lib/db/schema.ts", (content) => {
       const imports = content.replace(
         /import \{ ([^}]*) \} from "drizzle-orm\/pg-core";/,
         (_line, names: string) => {
@@ -96,7 +162,7 @@ export const roles = pgTable(
   }
 
   if (orm === "kysely") {
-    edit("src/lib/db/index.ts", (content) =>
+    edit(plan, "src/lib/db/index.ts", (content) =>
       content.replace(
         "\n}\n\nexport const db",
         `\n  roles: {\n    id: Generated<string>;\n    name: string;\n    description: string | null;\n    permissions: string[];\n    created_at: Generated<Date>;\n  };\n}\n\nexport const db`,
@@ -172,42 +238,34 @@ export const RoleModel = getModelForClass(Role);
   ]);
 }
 
-const PERMISSIONS_DOC = `/*
- * Roles, and what each may do. A permission is "<resource>:<action>" ("products:delete"),
- * "products:*" for every action on products, or "*" for everything. Access rules (src/middleware.ts,
- * /admin/access) can require a permission instead of naming roles, so a new role only needs the
- * right permissions. Signed-in users get their role's permissions in ctx.state.user.permissions.
- */`;
-
-const STATIC_ROLES = `${PERMISSIONS_DOC}
-
-// The roles and their permissions; add your own here.
-export const DEFAULT_ROLES: Record<string, readonly string[]> = {
-  admin: ["*"],
-  user: [],
-};
-
-// The permissions of a role; none for a role that doesn't exist.
-export async function permissionsFor(role: string): Promise<string[]> {
-  return [...(DEFAULT_ROLES[role] ?? [])];
-}
-
-// Whether a role exists (PATCH /users/:id checks it before assigning one).
-export async function roleExists(role: string): Promise<boolean> {
-  return role in DEFAULT_ROLES;
-}
-`;
-
-const DATABASE_ROLES = `import { roleRepository } from "@/lib/db/roles.repository.pattern";
-
-${PERMISSIONS_DOC}
+const DATABASE_ROLES = `import type { HttpMethod } from "@sabit/router";
+import { roleRepository } from "@/routes/admin/roles/roles.repository";
 
 /*
- * Built in, and used until the database has a role of the same name. "admin" always has every
- * permission (/admin/roles can't change it), so nobody gets locked out.
+ * Roles live in the database (/admin/roles). These built-in ones always exist; the access list in
+ * src/middleware.ts can name them, or a permission: "<resource>:<action>" ("products:delete").
+ * A role's permissions can also be "products:*" (every action on products) or "*" (everything).
  */
-export const DEFAULT_ROLES: Record<string, readonly string[]> = {
+export const ROLES = ["admin", "manager", "user"] as const;
+
+export type Role = (typeof ROLES)[number];
+
+// A permission a rule asks for: "products:delete".
+export type Permission = \`\${string}:\${string}\`;
+
+// One method's rule: false = public, true = any signed-in user, a built-in role, a permission, or any of these.
+export type Rule = boolean | Role | Permission | readonly (Role | Permission)[];
+
+// A route's rule: one for every method, or per method ({ GET: false, DELETE: "products:delete" }).
+export type Access = Rule | Partial<Record<HttpMethod, Rule>>;
+
+/*
+ * The built-in roles' permissions, until the database has a role of the same name. "admin" always has
+ * every permission (/admin/roles can't change it), so nobody gets locked out.
+ */
+export const DEFAULT_PERMISSIONS: Record<Role, readonly string[]> = {
   admin: ["*"],
+  manager: [],
   user: [],
 };
 
@@ -219,7 +277,7 @@ async function roles(): Promise<Map<string, string[]>> {
   if (cache && Date.now() - cache.at < CACHE_MS) return cache.roles;
 
   try {
-    const all = new Map(Object.entries(DEFAULT_ROLES).map(([name, list]) => [name, [...list]]));
+    const all = new Map(Object.entries(DEFAULT_PERMISSIONS).map(([name, list]) => [name, [...list]]));
 
     for (const role of await roleRepository.findAll()) {
       if (role.name !== "admin") all.set(role.name, [...(role.permissions ?? [])]);
@@ -240,9 +298,9 @@ export async function permissionsFor(role: string): Promise<string[]> {
   return (await roles()).get(role) ?? [];
 }
 
-// Whether a role exists (PATCH /users/:id checks it before assigning one).
-export async function roleExists(role: string): Promise<boolean> {
-  return (await roles()).has(role);
+// Whether a role exists, built in or in the database (PATCH /users/:id, PUT /admin/access).
+export async function roleExists(name: string): Promise<boolean> {
+  return (await roles()).has(name);
 }
 
 // Drops the cached roles, so a change made through /admin/roles applies to the next request.
@@ -251,18 +309,18 @@ export function clearRoleCache(): void {
 }
 `;
 
-const ROLES_ROUTE = `// Roles and their permissions, changed without a deploy. Needs the "roles:manage" permission.
+const ROLES_ROUTE = `// Roles and their permissions, changed without a deploy. Admin-only (src/middleware.ts).
 import { CreatedResponse } from "@sabit/router";
 
 import { asyncHandler } from "@/lib/async-handler";
-import { clearRoleCache, DEFAULT_ROLES } from "@/lib/auth/roles";
-import { roleRepository } from "@/lib/db/roles.repository.pattern";
+import { clearRoleCache, DEFAULT_PERMISSIONS } from "@/lib/auth/roles";
 import { badRequest } from "@/lib/http-errors";
+import { roleRepository } from "@/routes/admin/roles/roles.repository";
 import type { Context } from "@/sabit.route";
 
-// GET /admin/roles: the roles stored in the database (admin and user are built in).
+// GET /admin/roles: the built-in roles and the ones stored in the database.
 export const GET = asyncHandler(async () => {
-  return { builtIn: DEFAULT_ROLES, roles: await roleRepository.findAll() };
+  return { builtIn: DEFAULT_PERMISSIONS, roles: await roleRepository.findAll() };
 });
 
 // POST /admin/roles: a new role, e.g. { name: "editor", permissions: ["products:*"] }.
@@ -277,11 +335,11 @@ export const POST = asyncHandler(async ({ body }: Context<"/admin/roles", "POST"
 });
 `;
 
-const ROLE_ROUTE = `// One stored role. Needs the "roles:manage" permission.
+const ROLE_ROUTE = `// One stored role. Admin-only (src/middleware.ts).
 import { asyncHandler } from "@/lib/async-handler";
 import { clearRoleCache } from "@/lib/auth/roles";
-import { roleRepository } from "@/lib/db/roles.repository.pattern";
 import { notFound } from "@/lib/http-errors";
+import { roleRepository } from "@/routes/admin/roles/roles.repository";
 import type { Context } from "@/sabit.route";
 
 // GET /admin/roles/:id: one role.

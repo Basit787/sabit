@@ -77,7 +77,12 @@ export async function mergeEnv(dir: string, lines: readonly string[], out: Outpu
 function placeholderSecret(line: string): string {
   const key = line.split("=")[0];
 
-  if (key === "JWT_SECRET" || key === "BETTER_AUTH_SECRET") {
+  if (
+    key === "ACCESS_TOKEN_SECRET" ||
+    key === "REFRESH_TOKEN_SECRET" ||
+    key === "JWT_SECRET" ||
+    key === "BETTER_AUTH_SECRET"
+  ) {
     return `${key}=replace-with-a-random-string-of-32-or-more-characters`;
   }
 

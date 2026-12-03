@@ -138,7 +138,7 @@ function planFiles(folder: string, options: PlanOptions): ScaffoldFile[] {
         pattern,
         methods: ["GET", "PATCH", "DELETE"],
         content: standaloneItemRoute(pattern, name, inRoute, handler(file)),
-        ...access(standaloneAccess(resourceNames(parentFolder(normalized)).data)),
+        ...access(STANDALONE_ACCESS),
         test: standaloneItemRouteTest(pattern, name, at(file)),
       },
       ...helpers,
@@ -183,7 +183,7 @@ function planFiles(folder: string, options: PlanOptions): ScaffoldFile[] {
       pattern: itemPattern,
       methods: ["GET", "PUT", "PATCH", "DELETE"],
       content: itemRoute(itemPattern, names, param, ext, inRoute, handler(itemFilePath)),
-      ...access(itemAccess(names.data)),
+      ...access(ITEM_ACCESS),
       test: itemRouteTest(itemPattern, names.label, at(itemFilePath)),
     });
   }
@@ -200,15 +200,6 @@ function planFiles(folder: string, options: PlanOptions): ScaffoldFile[] {
   files.push(...helpers);
 
   return files;
-}
-
-// The folder a dynamic folder belongs to: `orders` for `orders/[orderId]`, `items` at the top.
-function parentFolder(folder: string): string {
-  const parts = folder
-    .split("/")
-    .filter((part) => !/^\[.*\]$/.test(part) && !/^\(.*\)$/.test(part));
-
-  return parts.at(-1) ?? "items";
 }
 
 /*
@@ -258,7 +249,7 @@ export function detectAuthKind(srcDir: string): AuthKind | undefined {
     if (existsSync(join(srcDir, dir, "better-auth.ts"))) return "better-auth";
   }
 
-  for (const file of ["lib/auth/utils/jwt.ts", "auth/utils/jwt.ts"]) {
+  for (const file of ["lib/auth/lib/jwt.ts", "lib/auth/utils/jwt.ts", "auth/utils/jwt.ts"]) {
     if (existsSync(join(srcDir, file))) return "jwt";
   }
 
@@ -323,16 +314,13 @@ export async function writeRouteTests(
 
 // Default rules of generated routes: reads are public, writes need a signed-in user, deletes an admin.
 export const COLLECTION_ACCESS = "{ GET: false, POST: true }";
-/*
- * One item: anyone reads, signed-in users change it, and deleting needs the "<resource>:delete"
- * permission (admins have every permission; give it to other roles through /admin/roles).
- */
-export const itemAccess = (resource: string) =>
+// One item: anyone reads, signed-in users change it, an admin deletes it (roles: src/lib/auth/roles.ts).
+export const ITEM_ACCESS = '{ GET: false, PUT: true, PATCH: true, DELETE: "admin" }';
+const STANDALONE_ACCESS = '{ GET: false, PATCH: true, DELETE: "admin" }';
+// The defaults while access lists named permissions, so a project's untouched entries can still be updated.
+export const OLD_PERMISSION_ITEM_ACCESS = (resource: string) =>
   `{ GET: false, PUT: true, PATCH: true, DELETE: "${resource}:delete" }`;
-const standaloneAccess = (resource: string) =>
-  `{ GET: false, PATCH: true, DELETE: "${resource}:delete" }`;
-// What the old defaults were, so a project's untouched entries can still be updated.
-export const OLD_ITEM_ACCESS = '{ GET: false, PUT: true, PATCH: true, DELETE: "admin" }';
+export const OLD_USERS_ACCESS = '"users:manage"';
 
 // Whether src/middleware.ts keeps the access list that generated routes are added to.
 export function hasAccessList(routesDir: string): boolean {

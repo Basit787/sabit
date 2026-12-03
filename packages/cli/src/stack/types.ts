@@ -7,7 +7,9 @@ import type { AuthKind } from "../auth-files/index.ts";
 
 export type Database = "postgres" | "mongodb";
 export type Orm = "prisma" | "drizzle" | "kysely" | "mongoose" | "typegoose";
-export type Extra = "redis" | "bullmq" | "kafka" | "rabbitmq" | "mailpit";
+export type Extra = "redis" | "bullmq" | "kafka" | "rabbitmq" | "mailpit" | "websocket";
+// Where roles live: the typed ROLES list in code, or a roles table with permissions (auth + database).
+export type RolesStore = "code" | "database";
 
 // The ORMs offered for each database, first one is the default.
 export const ORMS: Record<Database, readonly Orm[]> = {
@@ -24,6 +26,7 @@ export interface Stack {
   readonly orm?: Orm | undefined;
   readonly extras: readonly Extra[];
   readonly auth?: AuthKind | undefined;
+  readonly roles?: RolesStore | undefined;
 }
 
 /*

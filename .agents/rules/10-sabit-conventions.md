@@ -44,7 +44,7 @@ Why: users fix their tree in one pass.
 
 ### C8 Checks
 `pnpm typecheck`, `pnpm test`, `pnpm lint` (Biome; `pnpm lint:fix` rewrites);
-one package: `pnpm turbo run test --filter=<name>`. Run them once at the end;
+one package: `pnpm turbo run test --filter=<name>`. Run them only when the user asks (`W5`);
 silent on pass. Why: Turborepo caches them per package, so reruns are cheap.
 
 ### C9 CLI templates are real projects
@@ -69,3 +69,14 @@ readers find everything in one place.
 ### C12 Changesets for published packages
 A change to a published package (`@sabit/*`, `sabit`, `create-sabit`) adds a
 `.changeset/*.md` (pre-1.0: breaking = minor). Why: releases are built from them.
+
+### C13 Generated code imports src/ through `@/` only
+Every import the CLI writes into a project uses `@/lib/...`, `@/routes/...` (no
+extension), never `#src/` or `../` paths. Model repositories live in their route
+folder as `<name>.repository.ts`; Prisma ones pick the model as
+`createRepository(prisma.<model>)`, not a string.
+
+### C14 No apostrophes in generated string literals
+Strings in code the CLI writes into projects use `"..."` without `'` inside
+(write "cannot", "is not"); use a template literal when one is needed.
+Why: single-quote projects get every `"` swapped for `'`, which broke `'can't'`.

@@ -33,16 +33,16 @@ export function ProjectGuide({ framework }: { framework: Framework }) {
     async-handler.ts   try/catch around every handler
     http-errors.ts     notFound(), badRequest(), database errors → 400/409
     config/env.ts      ENV: every key of .env, typed (generated)
-    auth/              sign-in, sessions, roles.ts (with auth)
+    auth/              sign-in, sessions, roles.ts (the ROLES list)
       utils/           cookies, tokens, passwords
-    db/                database client, models, *.repository.pattern.ts (with a database)
+    db/                database client, models, repository.ts (with a database)
     redis.ts, kafka.ts, queues/ ...   services you added
   middleware.ts        who may call each route (the access list)
   sabit.route.ts       generated: every route, and the Context type
 ${nest ? "  main.ts, app.module.ts   the Nest app (sabit's routes are a module)" : "  index.ts             the server"}
 test/                  route tests, run without a database
 prisma/                schema.prisma, migrations/, seed.mjs (with Prisma)
-.sabit/state.json      what sabit set up (commit it; don't edit it)`}</Code>
+`}</Code>
 
       <H2>Commands</H2>
       <Table
@@ -84,7 +84,7 @@ prisma/                schema.prisma, migrations/, seed.mjs (with Prisma)
         {q(`import { CreatedResponse } from "@sabit/router";
 
 import { asyncHandler } from "@/lib/async-handler";
-import { orderRepository } from "@/lib/db/orders.repository.pattern";
+import { orderRepository } from "@/routes/orders/orders.repository";
 import type { Context } from "@/sabit.route";
 
 // GET /orders
@@ -120,12 +120,12 @@ export const POST = asyncHandler(async ({ body }: Context<"/orders", "POST">) =>
               <C key="d">notFound("Order") · badRequest("…") · throw new HttpError(409, "…")</C>
             ),
           ],
-          ["Import your code", <C key="e">import {"{ redis }"} from "@/lib/redis"</C>],
+          ["Import your code", <C key="e">import {"{ redis }"} from "@/lib/redis/client"</C>],
         ]}
       />
       <ul>
         <li>
-          <C>@/</C> is <C>src/</C>: <C>@/lib/redis</C> is <C>src/lib/redis.ts</C>.{" "}
+          <C>@/</C> is <C>src/</C>: <C>@/lib/redis/client</C> is <C>src/lib/redis/client.ts</C>.{" "}
           {nest
             ? "The Nest build rewrites these imports, so nothing extra is needed."
             : "tsconfig.json tells TypeScript, src/lib/config/aliases.ts tells Node (npm run dev loads it), and the build resolves them itself."}
@@ -173,15 +173,14 @@ export default defineSchemas({
         signed-in user; only <C>false</C> is public.
       </p>
       <Code title="src/middleware.ts" lang="ts">
-        {q(`export const access: Partial<Record<RoutePattern, AuthExport>> = {
+        {q(`export const access: Partial<Record<RoutePattern, Access>> = {
   "/orders": { GET: false, POST: true },              // public reads, signed-in writes
-  "/orders/[id]": { GET: false, DELETE: "orders:delete" }, // a permission
-  "/users": "users:manage",
+  "/orders/[id]": { GET: false, PATCH: ["admin", "manager"], DELETE: "admin" }, // roles
+  "/users": "admin",
 };`)}
       </Code>
       <p>
-        A rule with a colon is a <strong>permission</strong>. Roles get permissions in the database
-        through <C>/admin/roles</C>, so a new role never needs code changes. More:{" "}
+        Roles come from <C>ROLES</C> in <C>src/lib/auth/roles.ts</C>; add one there to use it. More:{" "}
         <DocLink to="middleware">Middleware &amp; roles</DocLink>.
       </p>
 
@@ -192,7 +191,7 @@ export default defineSchemas({
           <C>src/lib/db/models/</C>). <C>npm run dev</C> migrates it.
         </li>
         <li>
-          Create an empty <C>src/lib/db/orders.repository.pattern.ts</C>; it's filled in.
+          Create an empty <C>src/routes/orders/orders.repository.ts</C>; it's filled in.
         </li>
         <li>
           Use <C>orderRepository</C> in the routes, as <C>src/routes/products/</C> does.
@@ -209,7 +208,7 @@ export default defineSchemas({
         create:
       </p>
       <Code title="test/request.ts" lang="ts">
-        {q(`vi.mock("@/lib/db/orders.repository.pattern", async () => {
+        {q(`vi.mock("@/routes/orders/orders.repository", async () => {
   const { memoryRepository } = await import("#test/memory${nest ? ".js" : ".ts"}");
   return { orderRepository: memoryRepository() };
 });`)}

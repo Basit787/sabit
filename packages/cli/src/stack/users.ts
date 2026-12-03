@@ -4,10 +4,10 @@ import type { StackPlan } from "./types.ts";
 export function usersCollectionRoute(_ext: string): string {
   return `// Endpoints for /users. Each export named after an HTTP method handles that
 // method; what it returns is sent as JSON. Users are stored through
-// userRepository (src/lib/db/users.repository.pattern.ts). Bodies are checked
+// userRepository (src/routes/users/users.repository.ts). Bodies are checked
 // against ./schema.ts.
 import { CreatedResponse } from "@sabit/router";
-import { userRepository } from "@/lib/db/users.repository.pattern";
+import { userRepository } from "@/routes/users/users.repository";
 import type { Context } from "@/sabit.route";
 import { asyncHandler } from "@/lib/async-handler";
 
@@ -28,7 +28,7 @@ export const POST = asyncHandler(async ({ body }: Context<"/users", "POST">) => 
 // `users/[id]/api.ts`: reads and writes one user through `userRepository`.
 export function usersItemRoute(_ext: string): string {
   return `// Endpoints for /users/:id. params.id is the :id part of the URL.
-import { userRepository } from "@/lib/db/users.repository.pattern";
+import { userRepository } from "@/routes/users/users.repository";
 import type { Context } from "@/sabit.route";
 import { asyncHandler } from "@/lib/async-handler";
 import { notFound } from "@/lib/http-errors";
@@ -114,8 +114,8 @@ export function addAccountFields(plan: StackPlan): void {
   });
 }
 
-export function memoryUsersPattern(ext: string): string {
-  return `import { createRepository } from "./repository${ext}";
+export function memoryUsersPattern(_ext: string): string {
+  return `import { createRepository } from "@/lib/db/repository";
 
 export interface User {
   id: string;

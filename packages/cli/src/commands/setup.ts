@@ -20,7 +20,17 @@ import { listRoutesInMiddleware } from "../route-watcher.ts";
 import type { Extra } from "../stack/index.ts";
 import { printSteps } from "./init.ts";
 
-const FEATURES = ["database", "auth", "redis", "bullmq", "kafka", "rabbitmq", "email", "docker"];
+const FEATURES = [
+  "database",
+  "auth",
+  "redis",
+  "bullmq",
+  "kafka",
+  "rabbitmq",
+  "email",
+  "websocket",
+  "docker",
+];
 
 /*
  * `sabit setup [feature...]`: adds a database, auth, services or Docker to an existing project. It
@@ -36,19 +46,21 @@ export const setup: Command = {
   dependencies, scripts and .env keys. Run it again any time. Files you
   changed are kept; sabit's version goes next to them as <file>.sabit-new.
 
-  Features: database, auth, redis, bullmq, kafka, rabbitmq, email, docker
+  Features: database, auth, redis, bullmq, kafka, rabbitmq, email, websocket, docker
     sabit setup                 pick from a menu
     sabit setup auth docker     set these up (their questions are still asked)
 
   Options:
     --db <postgres|mongodb>     --orm <prisma|drizzle|kysely|mongoose|typegoose>
-    --auth <jwt|better-auth>    --with <redis,bullmq,kafka,rabbitmq,mailpit>
+    --auth <jwt|better-auth>    --with <redis,bullmq,kafka,rabbitmq,mailpit,websocket>
+    --roles <code|database>     where roles live (database: with permissions, needs --auth and --db)
     --no-install                don't install the new dependencies`,
   options: {
     db: { type: "string" },
     orm: { type: "string" },
     with: { type: "string" },
     auth: { type: "string" },
+    roles: { type: "string" },
     "no-install": { type: "boolean" },
   },
   async run({ args, flags, cwd, out, interactive }) {

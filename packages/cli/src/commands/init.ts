@@ -65,7 +65,8 @@ export const init: Command = {
                                       default: prisma (postgres), mongoose (mongodb);
                                       mongodb also takes typegoose (NestJS) or prisma
     --auth <jwt|better-auth|none>     sign-up, login and sessions (Better Auth needs --db)
-    --with <redis,bullmq,kafka,rabbitmq,mailpit>
+    --roles <code|database>           roles in code, or in the database with permissions
+    --with <redis,bullmq,kafka,rabbitmq,mailpit,websocket>
                                       extra services, comma-separated
     --install / --no-install          install dependencies
     --git / --no-git                  initialize a git repository
@@ -78,6 +79,7 @@ export const init: Command = {
     orm: { type: "string" },
     with: { type: "string" },
     auth: { type: "string" },
+    roles: { type: "string" },
     install: { type: "boolean" },
     "no-install": { type: "boolean" },
     git: { type: "boolean" },
@@ -374,10 +376,12 @@ function adjustForLinter(file: string, content: string, lint: Linter): string | 
 
   for (const dep of DEFAULT_LINT_DEPS) delete pkg.devDependencies[dep];
   delete pkg.scripts.lint;
+  delete pkg.scripts["lint:fix"];
   delete pkg.scripts.format;
 
   if (lint === "biome") {
     pkg.scripts.lint = "biome check .";
+    pkg.scripts["lint:fix"] = "biome check --write .";
     pkg.scripts.format = "biome format --write .";
     pkg.devDependencies["@biomejs/biome"] = `^${BIOME_VERSION}`;
     pkg.devDependencies = Object.fromEntries(

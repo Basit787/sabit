@@ -3,6 +3,7 @@ import { randomBytes } from "node:crypto";
 import { authFiles, betterAuthDatabaseFile } from "../auth-files/index.ts";
 import {
   MEMORY_REPOSITORY,
+  REPOSITORY_PATHS,
   REPOSITORY_PATTERN_SUFFIX,
   repositoryPatternFile,
 } from "./repository.ts";
@@ -23,13 +24,19 @@ export function jwtPlan(
   addRefreshTokens(plan, orm, ext);
   plan.dependencies.jsonwebtoken = "^9.0.3";
   plan.devDependencies["@types/jsonwebtoken"] = "^9.0.10";
-  plan.env.push(`JWT_SECRET=${randomBytes(48).toString("base64url")}`);
+  plan.env.push(
+    `ACCESS_TOKEN_SECRET=${randomBytes(48).toString("base64url")}`,
+    `REFRESH_TOKEN_SECRET=${randomBytes(48).toString("base64url")}`,
+  );
 
   if (!orm) {
     plan.files.push(
       ["src/lib/db/repository.ts", MEMORY_REPOSITORY],
-      [`src/lib/db/users${REPOSITORY_PATTERN_SUFFIX}`, memoryUsersPattern(ext)],
-      [`src/lib/db/refresh-tokens${REPOSITORY_PATTERN_SUFFIX}`, MEMORY_REFRESH_TOKENS(ext)],
+      [`src/routes/users/users${REPOSITORY_PATTERN_SUFFIX}`, memoryUsersPattern(ext)],
+      [
+        `src/routes/auth/refresh/refresh-tokens${REPOSITORY_PATTERN_SUFFIX}`,
+        MEMORY_REFRESH_TOKENS(ext),
+      ],
     );
   }
 
@@ -98,7 +105,7 @@ function prismaSeed(kind: "jwt" | "better-auth", database: Database | undefined)
       ? `
 const hash = promisify(scrypt);
 
-// The format of src/lib/auth/utils/password.ts: "scrypt$<salt>$<hash>".
+// The format of src/lib/auth/lib/password.ts: "scrypt$<salt>$<hash>".
 async function hashPassword(password) {
   const salt = randomBytes(16);
   const key = await hash(password, salt, 64);
@@ -155,8 +162,8 @@ ${create}
 }
 
 const MEMORY_REFRESH_TOKENS = (
-  ext: string,
-) => `import { createRepository } from "./repository${ext}";
+  _ext: string,
+) => `import { createRepository } from "@/lib/db/repository";
 
 export interface RefreshToken {
   id: string;
@@ -179,7 +186,7 @@ export const refreshTokenRepository = createRepository<RefreshToken, NewRefreshT
  * token, its user, expiry, revocation) and its repository. Rotation and reuse
  * detection in src/auth.ts work the same on PostgreSQL, MongoDB and in memory.
  */
-function addRefreshTokens(plan: StackPlan, orm: Orm | undefined, ext: string): void {
+function addRefreshTokens(plan: StackPlan, orm: Orm | undefined, _ext: string): void {
   if (!orm) return;
   const edit = (file: string, change: (content: string) => string) => {
     plan.files.forEach((entry, index) => {
@@ -301,13 +308,8 @@ export const RefreshTokenModel = getModelForClass(RefreshToken);
   }
 
   plan.files.push([
-    `src/lib/db/refresh-tokens${REPOSITORY_PATTERN_SUFFIX}`,
-    repositoryPatternFile(
-      orm,
-      "refresh-tokens",
-      { repository: "./repository", models: "./models" },
-      ext,
-    ),
+    `src/routes/auth/refresh/refresh-tokens${REPOSITORY_PATTERN_SUFFIX}`,
+    repositoryPatternFile(orm, "refresh-tokens", REPOSITORY_PATHS, ""),
   ]);
 }
 

@@ -48,17 +48,20 @@ npx sabit setup auth --auth better-auth`}</Code>
 
       <H2>Option 1 — Custom JWT</H2>
       <p>
-        <C>--auth jwt</C> writes plain, readable code you own — no auth dependency to learn. It
-        hashes passwords, issues a short-lived access token and a refresh token in an httpOnly
-        cookie, and adds <C>POST /auth/refresh</C> with token rotation.
+        <C>--auth jwt</C> writes plain, readable code you own, with no auth library to learn. Both
+        tokens carry only the user's id (<C>{"{ sub: userId }"}</C>); every request loads the account
+        by that id, so a changed role or a deleted account applies at once.
       </p>
       <Table
         head={["You get", "Notes"]}
         rows={[
-          ["Access + refresh tokens", "short-lived access token; refresh token rotated on use"],
-          ["httpOnly cookies", "refresh token isn't readable from JavaScript"],
-          [<C key="a">POST /auth/refresh</C>, "exchange a valid refresh token for a new pair"],
-          ["Your own code", "everything lives in src/lib/auth/, helpers in src/lib/auth/utils/"],
+          ["Access token", "15 minutes, signed with ACCESS_TOKEN_SECRET"],
+          ["Refresh token", "7 days, signed with REFRESH_TOKEN_SECRET; rotated on every use"],
+          ["HttpOnly cookies", "accessToken and refreshToken; page scripts can't read them"],
+          [<C key="a">POST /auth/refresh</C>, "trades a refresh token for a new pair"],
+          ["Reuse detection", "a spent refresh token used again ends every session of the account"],
+          ["Passwords", "salted scrypt from node:crypto, no native dependency"],
+          ["Your own code", "everything lives in src/lib/auth/, helpers in src/lib/auth/lib/"],
         ]}
       />
       <Code lang="sh">{`# log in, then call a protected route with the access token
@@ -102,6 +105,28 @@ curl localhost:3000/auth/me -H 'authorization: Bearer <accessToken>'`}</Code>
           ["already run a database", <C key="d">--auth better-auth</C>],
         ]}
       />
+
+      <H2>Roles: in code or in the database</H2>
+      <p>
+        With a database, setup also asks <strong>Where do roles live?</strong> (or pass{" "}
+        <C>--roles code</C> / <C>--roles database</C>):
+      </p>
+      <Table
+        head={["Choice", "You get"]}
+        rows={[
+          [
+            "In code (default)",
+            "a typed ROLES list in src/lib/auth/roles.ts; the access list only accepts those names",
+          ],
+          [
+            "In the database",
+            "roles with permissions (products:delete), managed through /admin/roles without a deploy",
+          ],
+        ]}
+      />
+      <p>
+        Details: <DocLink to="middleware">Middleware &amp; roles</DocLink>.
+      </p>
 
       <H3>Then protect your routes</H3>
       <p>

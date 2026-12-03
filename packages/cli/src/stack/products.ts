@@ -1,4 +1,8 @@
-import { REPOSITORY_PATTERN_SUFFIX, repositoryPatternFile } from "./repository.ts";
+import {
+  REPOSITORY_PATHS,
+  REPOSITORY_PATTERN_SUFFIX,
+  repositoryPatternFile,
+} from "./repository.ts";
 import type { Orm, StackPlan } from "./types.ts";
 
 const COMMENT = "An example model, used by the /products routes; copy it for your own.";
@@ -12,13 +16,8 @@ export function addProductsExample(plan: StackPlan, orm: Orm, ext: string): void
   addProductModel(plan, orm);
   plan.files.push(
     [
-      `src/lib/db/products${REPOSITORY_PATTERN_SUFFIX}`,
-      repositoryPatternFile(
-        orm,
-        "products",
-        { repository: "./repository", models: "./models" },
-        ext,
-      ),
+      `src/routes/products/products${REPOSITORY_PATTERN_SUFFIX}`,
+      repositoryPatternFile(orm, "products", REPOSITORY_PATHS, ""),
     ],
     ["src/routes/products/api.ts", productsRoute(ext)],
     ["src/routes/products/[id]/api.ts", productRoute(ext)],
@@ -164,12 +163,12 @@ export const ProductModel = getModelForClass(Product);
 
 function productsRoute(_ext: string): string {
   return `// An example of CRUD on the database: /products reads and writes the Product model through
-// productRepository (src/lib/db/products.repository.pattern.ts). Copy this folder for your own
+// productRepository (src/routes/products/products.repository.ts). Copy this folder for your own
 // resources. Bodies are checked against ./schema.ts before these functions run.
 import { CreatedResponse } from "@sabit/router";
 
 import { asyncHandler } from "@/lib/async-handler";
-import { productRepository } from "@/lib/db/products.repository.pattern";
+import { productRepository } from "@/routes/products/products.repository";
 import type { Context } from "@/sabit.route";
 
 // GET /products: every product.
@@ -190,7 +189,7 @@ function productRoute(_ext: string): string {
   return `// One product: params.id is the :id part of the URL. A missing product answers 404.
 
 import { asyncHandler } from "@/lib/async-handler";
-import { productRepository } from "@/lib/db/products.repository.pattern";
+import { productRepository } from "@/routes/products/products.repository";
 import type { Context } from "@/sabit.route";
 import { notFound } from "@/lib/http-errors";
 

@@ -18,7 +18,7 @@ function Content() {
       <Code
         title="src/middleware.ts"
         lang="ts"
-      >{`const access: Partial<Record<RoutePattern, AuthExport>> = {
+      >{`const access: Partial<Record<RoutePattern, Access>> = {
   "/products": { GET: false, POST: true }, // reads public, writes need a signed-in user
   "/products/[id]": { GET: false, PUT: true, DELETE: "admin" }, // deletes need an admin
   "/users": "admin", // a whole route, admins only

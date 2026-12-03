@@ -12,7 +12,7 @@ export { accessFor } from "./access${ext}";
 export { auth } from "./better-auth${ext}";
 export { login, logout, me, register } from "./handlers${ext}";
 export { currentUser } from "./session${ext}";
-export { callAuth } from "./utils/errors${ext}";
+export { callAuth } from "./lib/errors${ext}";
 `,
     ],
     [
@@ -46,7 +46,6 @@ export const auth = betterAuth({
       `import type { RouteContext } from "@sabit/router";
 import { ${E.wrap} } from "@/lib/http-errors";
 import { auth } from "./better-auth${ext}";
-import { permissionsFor } from "./roles${ext}";
 
 // Who is calling: the session cookie, or Authorization: Bearer <token>. Undefined when nobody is.
 export async function currentUser(ctx: RouteContext) {
@@ -56,8 +55,7 @@ export async function currentUser(ctx: RouteContext) {
 
     const role = session.user.role ?? "user";
 
-    // What the role may do, from the roles (src/lib/auth/roles.ts), for permission rules.
-    return { id: session.user.id, role, permissions: await permissionsFor(role) };
+    return { id: session.user.id, role };
   } catch (error) {
     throw ${E.wrap}(error, "Reading the session");
   }
@@ -93,7 +91,7 @@ if (process.env.NODE_ENV !== "production") {
 `,
     ],
     [
-      "src/lib/auth/utils/request.ts",
+      "src/lib/auth/lib/request.ts",
       `import type { RouteContext } from "@sabit/router";
 
 // The request as a web Request to \`url\`, which Better Auth's handler takes; the parsed body is re-sent as JSON.
@@ -116,7 +114,7 @@ export function toRequest(ctx: RouteContext, url: URL): Request {
       `import type { RouteContext } from "@sabit/router";
 import { ${E.wrap} } from "@/lib/http-errors";
 import { auth, BASE_URL } from "./better-auth${ext}";
-import { toRequest } from "./utils/request${ext}";
+import { toRequest } from "./lib/request${ext}";
 
 /*
  * Runs one Better Auth endpoint for this request (https://better-auth.com/docs): cookies, errors and
@@ -145,7 +143,7 @@ export const me = (ctx: RouteContext) => call(ctx, "/get-session");
 `,
     ],
     [
-      "src/lib/auth/utils/errors.ts",
+      "src/lib/auth/lib/errors.ts",
       `${nest ? 'import { HttpException } from "@nestjs/common";' : 'import { HttpError } from "@sabit/router";'}
 import { APIError } from "better-auth/api";
 import { ${E.wrap} } from "@/lib/http-errors";
@@ -243,9 +241,7 @@ export const GET = asyncHandler(async ({ headers }: RouteContext) => {
       "src/routes/users/[id]/api.ts",
       `import type { RouteContext } from "@sabit/router";
 import { auth, callAuth } from "@/lib/auth";
-import { roleExists } from "@/lib/auth/roles";
 import { asyncHandler } from "@/lib/async-handler";
-import { badRequest } from "@/lib/http-errors";
 
 type Context = RouteContext<"/users/[id]">;
 
@@ -257,8 +253,6 @@ export const GET = asyncHandler(async ({ params, headers }: Context) => {
 // PATCH /users/:id: change the name or role (users/schema.ts).
 export const PATCH = asyncHandler(async ({ params, body, headers }: Context) => {
   const data = body as { name?: string; role?: string };
-
-  if (data.role && !(await roleExists(data.role))) badRequest(\`There's no role \${data.role}\`);
 
   return await callAuth(() =>
     auth.api.adminUpdateUser({ body: { userId: params.id, data }, headers }),

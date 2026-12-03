@@ -9,12 +9,12 @@ export function jwtFiles(ext: string, nest = false): Array<[string, string]> {
     [
       "src/lib/auth/index.ts",
       `// Custom JWT sign-in. Routes and src/middleware.ts import from here; each part
-// lives in its own file next to this one, the small helpers in utils/.
+// lives in its own file next to this one, the small helpers in lib/.
 export { accessFor } from "./access${ext}";
 export { login, logout, me, refresh, register } from "./handlers${ext}";
 export { currentUser } from "./session${ext}";
-export { hashPassword, verifyPassword } from "./utils/password${ext}";
-export { publicUser } from "./utils/public-user${ext}";
+export { hashPassword, verifyPassword } from "./lib/password${ext}";
+export { publicUser } from "./lib/public-user${ext}";
 `,
     ],
     [
@@ -24,21 +24,26 @@ export { publicUser } from "./utils/public-user${ext}";
           ? 'import { UnauthorizedException } from "@nestjs/common";\nimport type { RouteContext } from "@sabit/router";'
           : 'import { type RouteContext, unauthorized } from "@sabit/router";'
       }
-import { refreshTokenRepository } from "@/lib/db/refresh-tokens.repository.pattern";
-import type { User } from "@/lib/db/users.repository.pattern";
+import { refreshTokenRepository } from "@/routes/auth/refresh/refresh-tokens.repository";
+import { type User, userRepository } from "@/routes/users/users.repository";
 import { ${E.wrap} } from "@/lib/http-errors";
-import { permissionsFor } from "./roles${ext}";
-import { ACCESS_COOKIE, readCookie, REFRESH_COOKIE, setCookie } from "./utils/cookies${ext}";
-import { ACCESS_TOKEN_SECONDS, signAccessToken, verifyAccessToken } from "./utils/jwt${ext}";
-import { newRefreshToken, REFRESH_TOKEN_SECONDS, sha256 } from "./utils/refresh-token${ext}";
+import { ACCESS_COOKIE, readCookie, REFRESH_COOKIE, setCookie } from "./lib/cookies${ext}";
+import {
+  ACCESS_TOKEN_SECONDS,
+  generateAccessToken,
+  generateRefreshToken,
+  REFRESH_TOKEN_SECONDS,
+  verifyAccessToken,
+} from "./lib/jwt${ext}";
+import { sha256 } from "./lib/refresh-token${ext}";
 
 /*
- * Signs a user in: a 15-minute access JWT and a 30-day refresh JWT (only its SHA-256 is stored),
- * returned as Set-Cookie headers.
+ * Signs a user in: a 15-minute access JWT and a 7-day refresh JWT, both carrying only the user's id
+ * ({ sub }); only the refresh token's SHA-256 is stored. Returned as Set-Cookie headers.
  */
 export async function startSession(user: User): Promise<Array<[string, string]>> {
   try {
-    const refreshToken = newRefreshToken(String(user.id));
+    const refreshToken = generateRefreshToken(String(user.id));
     await refreshTokenRepository.create({
       userId: String(user.id),
       tokenHash: sha256(refreshToken),
@@ -46,8 +51,8 @@ export async function startSession(user: User): Promise<Array<[string, string]>>
     });
 
     return [
-      setCookie(ACCESS_COOKIE, signAccessToken(user), ACCESS_TOKEN_SECONDS, "/"),
-      setCookie(REFRESH_COOKIE, refreshToken, REFRESH_TOKEN_SECONDS, "/auth"),
+      setCookie(ACCESS_COOKIE, generateAccessToken(String(user.id)), ACCESS_TOKEN_SECONDS, "/"),
+      setCookie(REFRESH_COOKIE, refreshToken, REFRESH_TOKEN_SECONDS, "/"),
     ];
   } catch (error) {
     throw ${E.wrap}(error, "Starting a session");
@@ -56,21 +61,26 @@ export async function startSession(user: User): Promise<Array<[string, string]>>
 
 // Set-Cookie headers that remove both session cookies.
 export function clearSession(): Array<[string, string]> {
-  return [setCookie(ACCESS_COOKIE, "", 0, "/"), setCookie(REFRESH_COOKIE, "", 0, "/auth")];
+  return [setCookie(ACCESS_COOKIE, "", 0, "/"), setCookie(REFRESH_COOKIE, "", 0, "/")];
 }
 
-// Who is calling: the access_token cookie, or Authorization: Bearer <token>. Undefined when nobody is.
+/*
+ * Who is calling: the accessToken cookie, or Authorization: Bearer <token>. The account is loaded by
+ * the token's sub, so a changed role or a deleted account applies at once. Undefined when nobody is.
+ */
 export async function currentUser(ctx: RouteContext) {
   try {
     const token =
       readCookie(ctx, ACCESS_COOKIE) ?? ctx.headers.get("authorization")?.replace(/^Bearer /i, "");
     if (!token) return undefined;
 
-    const user = verifyAccessToken(token);
-    if (!user) throw ${E.unauthorized("Invalid or expired token")};
+    const payload = verifyAccessToken(token);
+    if (!payload) throw ${E.unauthorized("Invalid or expired token")};
 
-    // What the user's role may do, from the roles (src/lib/auth/roles.ts), for permission rules.
-    return { ...user, permissions: await permissionsFor(user.role) };
+    const user = await userRepository.findById(payload.sub);
+    if (!user) throw ${E.unauthorized("User not found")};
+
+    return { id: String(user.id), role: user.role };
   } catch (error) {
     throw ${E.wrap}(error, "Reading the access token");
   }
@@ -84,14 +94,15 @@ export async function currentUser(ctx: RouteContext) {
           ? 'import { ConflictException, UnauthorizedException } from "@nestjs/common";\nimport { CreatedResponse, NoContentResponse, OkResponse, type RouteContext } from "@sabit/router";'
           : 'import {\n  CreatedResponse,\n  HttpError,\n  NoContentResponse,\n  OkResponse,\n  type RouteContext,\n  unauthorized,\n} from "@sabit/router";'
       }
-import { refreshTokenRepository } from "@/lib/db/refresh-tokens.repository.pattern";
-import { userRepository } from "@/lib/db/users.repository.pattern";
+import { refreshTokenRepository } from "@/routes/auth/refresh/refresh-tokens.repository";
+import { userRepository } from "@/routes/users/users.repository";
 import { ${E.wrap} } from "@/lib/http-errors";
 import { clearSession, startSession } from "./session${ext}";
-import { readCookie, REFRESH_COOKIE } from "./utils/cookies${ext}";
-import { checkPassword, hashPassword } from "./utils/password${ext}";
-import { publicUser } from "./utils/public-user${ext}";
-import { sha256, verifyRefreshToken } from "./utils/refresh-token${ext}";
+import { readCookie, REFRESH_COOKIE } from "./lib/cookies${ext}";
+import { checkPassword, hashPassword } from "./lib/password${ext}";
+import { publicUser } from "./lib/public-user${ext}";
+import { verifyRefreshToken } from "./lib/jwt${ext}";
+import { sha256 } from "./lib/refresh-token${ext}";
 
 // Every function catches its errors: 4xx pass through, anything else is logged, then 500.
 
@@ -191,8 +202,8 @@ export async function me(ctx: RouteContext) {
     ],
     [
       "src/lib/auth/seed.ts",
-      `import { userRepository } from "@/lib/db/users.repository.pattern";
-import { hashPassword } from "./utils/password${ext}";
+      `import { userRepository } from "@/routes/users/users.repository";
+import { hashPassword } from "./lib/password${ext}";
 
 /*
  * The first admin account, admin@example.com / 12345678, created when there's no admin yet (the first
@@ -215,7 +226,7 @@ if (process.env.NODE_ENV !== "production") {
 `,
     ],
     [
-      "src/lib/auth/utils/password.ts",
+      "src/lib/auth/lib/password.ts",
       `import { randomBytes, scrypt, timingSafeEqual } from "node:crypto";
 import { promisify } from "node:util";
 
@@ -247,36 +258,58 @@ export async function checkPassword(password: string, stored: string | undefined
 `,
     ],
     [
-      "src/lib/auth/utils/jwt.ts",
-      `import jwt from "jsonwebtoken";
+      "src/lib/auth/lib/jwt.ts",
+      `import jwt, { type JwtPayload } from "jsonwebtoken";
 import "@/lib/config/env";
 
 export const ACCESS_TOKEN_SECONDS = 15 * 60;
+export const REFRESH_TOKEN_SECONDS = 7 * 24 * 60 * 60;
 
-// The signing key: JWT_SECRET from .env, at least 32 characters.
-export function jwtSecret(): string {
-  const secret = process.env.JWT_SECRET;
-  if (!secret || secret.length < 32) {
-    throw new Error("Set JWT_SECRET in .env to a random string of 32 or more characters");
-  }
-  return secret;
+// What both tokens carry: the user's id as \`sub\`. Everything else is read from the database.
+export interface TokenPayload extends JwtPayload {
+  sub: string;
 }
 
-// An access token (HS256) for the user: their id as the subject, their role as a claim.
-export function signAccessToken(user: { id: unknown; role: string }): string {
-  return jwt.sign({ role: user.role, type: "access" }, jwtSecret(), {
+// A signing key from .env (ACCESS_TOKEN_SECRET or REFRESH_TOKEN_SECRET), at least 32 characters.
+function secret(name: "ACCESS_TOKEN_SECRET" | "REFRESH_TOKEN_SECRET"): string {
+  const value = process.env[name];
+  if (!value || value.length < 32) {
+    throw new Error(\`Set \${name} in .env to a random string of 32 or more characters\`);
+  }
+  return value;
+}
+
+// A 15-minute access token (HS256) for the user.
+export function generateAccessToken(userId: string): string {
+  return jwt.sign({ sub: userId }, secret("ACCESS_TOKEN_SECRET"), {
     algorithm: "HS256",
-    subject: String(user.id),
     expiresIn: ACCESS_TOKEN_SECONDS,
   });
 }
 
-// The user in a valid access token, or undefined when it's invalid, expired or a refresh token.
-export function verifyAccessToken(token: string) {
+// A 7-day refresh token (HS256) for the user; its own id makes every token unique.
+export function generateRefreshToken(userId: string): string {
+  return jwt.sign({ sub: userId }, secret("REFRESH_TOKEN_SECRET"), {
+    algorithm: "HS256",
+    expiresIn: REFRESH_TOKEN_SECONDS,
+    jwtid: crypto.randomUUID(),
+  });
+}
+
+// The payload of a valid access token, or undefined when it's invalid or expired.
+export function verifyAccessToken(token: string): TokenPayload | undefined {
+  return verify(token, "ACCESS_TOKEN_SECRET");
+}
+
+// The payload of a valid refresh token, or undefined when it's invalid or expired.
+export function verifyRefreshToken(token: string): TokenPayload | undefined {
+  return verify(token, "REFRESH_TOKEN_SECRET");
+}
+
+function verify(token: string, name: "ACCESS_TOKEN_SECRET" | "REFRESH_TOKEN_SECRET") {
   try {
-    const payload = jwt.verify(token, jwtSecret(), { algorithms: ["HS256"] });
-    if (typeof payload === "string" || payload.type !== "access") return undefined;
-    return { id: String(payload.sub), role: String(payload.role) };
+    const payload = jwt.verify(token, secret(name), { algorithms: ["HS256"] });
+    return typeof payload === "string" || !payload.sub ? undefined : (payload as TokenPayload);
   } catch {
     return undefined;
   }
@@ -284,11 +317,11 @@ export function verifyAccessToken(token: string) {
 `,
     ],
     [
-      "src/lib/auth/utils/cookies.ts",
+      "src/lib/auth/lib/cookies.ts",
       `import type { RouteContext } from "@sabit/router";
 
-export const ACCESS_COOKIE = "access_token";
-export const REFRESH_COOKIE = "refresh_token";
+export const ACCESS_COOKIE = "accessToken";
+export const REFRESH_COOKIE = "refreshToken";
 
 /*
  * A Set-Cookie header. HttpOnly: page scripts can't read it. SameSite=Lax: other sites can't send
@@ -313,40 +346,16 @@ export function readCookie(ctx: RouteContext, name: string): string | undefined 
 `,
     ],
     [
-      "src/lib/auth/utils/refresh-token.ts",
-      `import { createHash, randomUUID } from "node:crypto";
-import jwt from "jsonwebtoken";
-import { jwtSecret } from "./jwt${ext}";
+      "src/lib/auth/lib/refresh-token.ts",
+      `import { createHash } from "node:crypto";
 
-export const REFRESH_TOKEN_SECONDS = 30 * 24 * 60 * 60;
-
-// A new refresh token for the user: a JWT (HS256) with its own id, sent to the client once, never stored.
-export function newRefreshToken(userId: string): string {
-  return jwt.sign({ type: "refresh" }, jwtSecret(), {
-    algorithm: "HS256",
-    subject: userId,
-    jwtid: randomUUID(),
-    expiresIn: REFRESH_TOKEN_SECONDS,
-  });
-}
-
-// Whether a refresh token was signed by this app, hasn't expired and isn't an access token.
-export function verifyRefreshToken(token: string): boolean {
-  try {
-    const payload = jwt.verify(token, jwtSecret(), { algorithms: ["HS256"] });
-    return typeof payload !== "string" && payload.type === "refresh";
-  } catch {
-    return false;
-  }
-}
-
-// What the database keeps of a refresh token.
+// What the database keeps of a refresh token: its SHA-256, never the token.
 export const sha256 = (value: string) => createHash("sha256").update(value).digest("hex");
 `,
     ],
     [
-      "src/lib/auth/utils/public-user.ts",
-      `import type { User } from "@/lib/db/users.repository.pattern";
+      "src/lib/auth/lib/public-user.ts",
+      `import type { User } from "@/routes/users/users.repository";
 
 // What the API shows of an account: never the password hash.
 export function publicUser(user: User) {
@@ -400,7 +409,7 @@ export const POST = asyncHandler(async ({ body }: Context<"/auth/login", "POST">
       `import { refresh } from "@/lib/auth";
 import { asyncHandler } from "@/lib/async-handler";
 
-// POST /auth/refresh: new session cookies for the refresh_token cookie (rotated).
+// POST /auth/refresh: new session cookies for the refreshToken cookie (rotated).
 export const POST = asyncHandler(refresh);
 `,
     ],
@@ -425,7 +434,7 @@ export const GET = asyncHandler(me);
     [
       "src/routes/users/api.ts",
       `import { publicUser } from "@/lib/auth";
-import { userRepository } from "@/lib/db/users.repository.pattern";
+import { userRepository } from "@/routes/users/users.repository";
 import { asyncHandler } from "@/lib/async-handler";
 
 // GET /users: every account. Admin-only (the access list in src/middleware.ts).
@@ -440,10 +449,9 @@ export const GET = asyncHandler(async () => {
       "src/routes/users/[id]/api.ts",
       `import type { RouteContext } from "@sabit/router";
 import { publicUser } from "@/lib/auth";
-import { roleExists } from "@/lib/auth/roles";
-import { type NewUser, userRepository } from "@/lib/db/users.repository.pattern";
+import { type NewUser, userRepository } from "@/routes/users/users.repository";
 import { asyncHandler } from "@/lib/async-handler";
-import { badRequest, notFound } from "@/lib/http-errors";
+import { notFound } from "@/lib/http-errors";
 
 type Context = RouteContext<"/users/[id]">;
 
@@ -458,7 +466,6 @@ export const GET = asyncHandler(async ({ params }: Context) => {
 export const PATCH = asyncHandler(async ({ params, body }: Context) => {
   const changes = body as Partial<NewUser>;
 
-  if (changes.role && !(await roleExists(changes.role))) badRequest(\`There's no role \${changes.role}\`);
   const user = await userRepository.update(params.id, changes);
 
   return publicUser(user ?? notFound("User"));

@@ -17,11 +17,12 @@ export function requestHelperFile(
   usersInMemory = false,
   productsInMemory = false,
   importExtension?: string,
+  databaseRoles = false,
 ): string {
   const ext = importExtension ?? (routeTreeImport.endsWith(".js") ? ".js" : ".ts");
   const usersMock = usersInMemory
     ? `// Users are kept in memory during tests, not in the database, so every test runs without one.
-vi.mock("@/lib/db/users.repository.pattern", async () => {
+vi.mock("@/routes/users/users.repository", async () => {
   const { memoryRepository } = await import("#test/memory${ext}");
   return { userRepository: memoryRepository() };
 });
@@ -30,7 +31,7 @@ vi.mock("@/lib/db/users.repository.pattern", async () => {
     : "";
   const productsMock = productsInMemory
     ? `// The /products example's repository, in memory too. Mock your own repositories the same way.
-vi.mock("@/lib/db/products.repository.pattern", async () => {
+vi.mock("@/routes/products/products.repository", async () => {
   const { memoryRepository } = await import("#test/memory${ext}");
   return { productRepository: memoryRepository() };
 });
@@ -38,38 +39,45 @@ vi.mock("@/lib/db/products.repository.pattern", async () => {
 `
     : "";
   const accessMock = accessRules
-    ? `// Access rules and roles set through /admin/access and /admin/roles are kept in memory during
-// tests, not in the database.
-vi.mock("@/lib/db/access-rules.repository.pattern", async () => {
+    ? `// Access rules set through /admin/access are kept in memory during tests, not in the database.
+vi.mock("@/routes/admin/access/access-rules.repository", async () => {
   const { memoryRepository } = await import("#test/memory${ext}");
   return { accessRuleRepository: memoryRepository() };
 });
-vi.mock("@/lib/db/roles.repository.pattern", async () => {
+${databaseRoles ? `// Roles created through /admin/roles too.
+vi.mock("@/routes/admin/roles/roles.repository", async () => {
   const { memoryRepository } = await import("#test/memory${ext}");
   return { roleRepository: memoryRepository() };
 });
-
+` : ""}
 `
     : "";
   const adminToken =
     auth === "jwt"
       ? `// Accounts and refresh tokens are kept in memory during tests, not in the database, so every
 // test (not only the auth flow) runs without one.
-vi.mock("@/lib/db/users.repository.pattern", async () => {
+vi.mock("@/routes/users/users.repository", async () => {
   const { memoryRepository } = await import("#test/memory${ext}");
   return { userRepository: memoryRepository() };
 });
-vi.mock("@/lib/db/refresh-tokens.repository.pattern", async () => {
+vi.mock("@/routes/auth/refresh/refresh-tokens.repository", async () => {
   const { memoryRepository } = await import("#test/memory${ext}");
   return { refreshTokenRepository: memoryRepository() };
 });
 
-// The app signs people in with JWTs (src/lib/auth/); the tests sign an admin token
-// with the same secret.
-process.env.JWT_SECRET ??= "test-secret-for-the-generated-tests-only";
-export const ADMIN_TOKEN = jwt.sign({ role: "admin", type: "access" }, process.env.JWT_SECRET, {
+// The app signs people in with JWTs carrying only their id (src/lib/auth/); the tests add an admin
+// account to the in-memory users and sign its token with the same secret.
+process.env.ACCESS_TOKEN_SECRET ??= "test-access-secret-for-the-generated-tests-only";
+process.env.REFRESH_TOKEN_SECRET ??= "test-refresh-secret-for-the-generated-tests-only";
+const { userRepository } = await import("@/routes/users/users.repository");
+const admin = await userRepository.create({
+  name: "Admin",
+  email: "admin@test.local",
+  passwordHash: "",
+  role: "admin",
+});
+export const ADMIN_TOKEN = jwt.sign({ sub: String(admin.id) }, process.env.ACCESS_TOKEN_SECRET, {
   algorithm: "HS256",
-  subject: "test-admin",
   expiresIn: "1h",
 });
 `
@@ -202,8 +210,8 @@ describe("auth", () => {
     expect(registered.body).toMatchObject({ user: { email: "ada@example.com", role: "user" } });
     expect(JSON.stringify(registered.body)).not.toContain("passwordHash");
     const cookie = cookiesOf(registered);
-    expect(cookie).toContain("access_token=");
-    expect(cookie).toContain("refresh_token=");
+    expect(cookie).toContain("accessToken=");
+    expect(cookie).toContain("refreshToken=");
 
     expect((await request("GET", "/auth/me", { cookie })).body).toMatchObject({ email: "ada@example.com" });
     expect((await request("GET", "/auth/me")).status).toBe(401);
@@ -230,7 +238,7 @@ describe("auth", () => {
 
   it("lets an admin list accounts, which other users cannot do", async () => {
     const { hashPassword } = await import("@/lib/auth");
-    const { userRepository } = await import("@/lib/db/users.repository.pattern");
+    const { userRepository } = await import("@/routes/users/users.repository");
     const password = "12345678";
 
     await userRepository.create({

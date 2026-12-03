@@ -1,8 +1,15 @@
 import { resourceNames } from "../templates/index.ts";
 import type { Database, Orm } from "./types.ts";
 
-// Suffix of files the watcher fills with a repository for one model.
-export const REPOSITORY_PATTERN_SUFFIX = ".repository.pattern.ts";
+// Suffix of files the watcher fills with a repository for one model (src/routes/<route>/<name>.repository.ts).
+export const REPOSITORY_PATTERN_SUFFIX = ".repository.ts";
+
+// Where a route's <name>.repository.ts imports the generic repository and the models from.
+export const REPOSITORY_PATHS = {
+  repository: "@/lib/db/repository",
+  models: "@/lib/db/models",
+  db: "@/lib/db",
+};
 
 const REPOSITORY_INTERFACE = `/** The operations every repository has, whichever model and database it uses. */
 export interface Repository<T, New> {
@@ -21,7 +28,7 @@ export interface Repository<T, New> {
 `;
 
 const REPOSITORY_HEADER = `// The repository for every model: createRepository(...) gives one model the same
-// findAll / findById / create / update / delete. Each *.repository.pattern.ts file
+// findAll / findById / create / update / delete. Each routes/<route>/<name>.repository.ts
 // picks a model with it (create an empty one while \`sabit dev\` runs to get a
 // starter), and routes use those repositories instead of the database client.
 `;
@@ -34,16 +41,13 @@ export function repositoryFile(orm: Orm, database: Database | undefined, ext: st
   if (orm === "prisma") {
     const mongo = database === "mongodb";
 
-    return `${REPOSITORY_HEADER}import { prisma } from "./index${ext}";
-
+    return `${REPOSITORY_HEADER}
 ${REPOSITORY_INTERFACE}
-type Client = typeof prisma;
-
-// The models in prisma/schema.prisma, as named on the client: "user", "post", ...
-export type ModelName = {
-  [K in keyof Client]: Client[K] extends { findMany: unknown } ? K : never;
-}[keyof Client] &
-  string;
+// Any model on the Prisma client: prisma.user, prisma.post, ...
+type Model = {
+  findFirstOrThrow(...args: never[]): unknown;
+  create(...args: never[]): unknown;
+};
 
 type Delegate = {
   findMany(): Promise<unknown[]>;
@@ -54,11 +58,11 @@ type Delegate = {
   deleteMany(args: { where: unknown }): Promise<{ count: number }>;
 };
 ${mongo ? `\n// Prisma rejects ids that aren't ObjectIds; they can't match a record.\nconst isId = (id: string) => /^[a-f\\d]{24}$/i.test(id);\n` : ""}
-// A repository for one Prisma model: createRepository("user").
-export function createRepository<M extends ModelName>(model: M) {
-  type Row = Awaited<ReturnType<Client[M]["findFirstOrThrow"]>>;
-  type New = Parameters<Client[M]["create"]>[0]["data"];
-  const delegate = prisma[model] as unknown as Delegate;
+// A repository for one Prisma model: createRepository(prisma.user).
+export function createRepository<M extends Model>(model: M) {
+  type Row = Awaited<ReturnType<M["findFirstOrThrow"]>>;
+  type New = Parameters<M["create"]>[0] extends { data: infer D } ? D : never;
+  const delegate = model as unknown as Delegate;
   const findById = async (id: string) =>
     ${mongo ? "isId(id) ? delegate.findUnique({ where: { id } }) : null" : "delegate.findUnique({ where: { id } })"};
   const repository = {
@@ -242,27 +246,29 @@ export function createRepository<Doc>(model: Model<Doc>) {
 }
 
 /*
- * A `<name>.repository.pattern.ts`: picks the model named after the file (`users` → the `user` model,
+ * A `<name>.repository.ts`: picks the model named after the file (`users` → the `user` model,
  * `users` table or UserModel) and exports its repository and types. Paths are without extension.
  */
 export function repositoryPatternFile(
   orm: Orm,
   base: string,
-  paths: { repository: string; models: string },
+  paths: { repository: string; models: string; db: string },
   ext: string,
 ): string {
   const { entity, data } = resourceNames(base);
   const variable = `${entity[0]?.toLowerCase()}${entity.slice(1)}`;
   const select =
     orm === "prisma"
-      ? `createRepository("${variable}")`
+      ? `createRepository(prisma.${variable})`
       : orm === "drizzle" || orm === "kysely"
         ? `createRepository("${data}")`
         : `createRepository(${entity}Model)`;
   const modelImport =
-    orm === "mongoose" || orm === "typegoose"
-      ? `import { ${entity}Model } from "${paths.models}/${variable}${ext}";\n`
-      : "";
+    orm === "prisma"
+      ? `import { prisma } from "${paths.db}${ext}";\n`
+      : orm === "mongoose" || orm === "typegoose"
+        ? `import { ${entity}Model } from "${paths.models}/${variable}${ext}";\n`
+        : "";
   const what =
     orm === "prisma"
       ? "a model from prisma/schema.prisma"

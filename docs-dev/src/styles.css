@@ -235,11 +235,31 @@ body {
 
 /* Inline code only; fenced blocks render through the CodeBlock component. */
 .prose :not(pre) > code:not(.not-prose *) {
-  border-radius: 0.3rem;
-  border: 1px solid var(--border);
+  border-radius: 0.25rem;
   background: var(--muted);
-  padding: 0.1rem 0.35rem;
+  padding: 0.1rem 0.3rem;
   font-size: 0.85em;
+  overflow-wrap: anywhere;
+  box-decoration-break: clone;
+}
+
+/* Code blocks scroll sideways with a thin scrollbar in the theme's colors, not the browser's. */
+[data-slot="code-block-content"] {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) transparent;
+}
+
+[data-slot="code-block-content"]::-webkit-scrollbar {
+  height: 6px;
+}
+
+[data-slot="code-block-content"]::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+[data-slot="code-block-content"]::-webkit-scrollbar-thumb {
+  border-radius: 9999px;
+  background: var(--border);
 }
 
 .prose table:not(.not-prose *) {

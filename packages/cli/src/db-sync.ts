@@ -19,7 +19,7 @@ export interface DbSync {
 }
 
 /*
- * What `sabit dev` runs at start and on schema changes: Prisma migrates (a migration only when the schema
+ * What `sabit dev` runs once at start (schema edits wait for the next start): Prisma migrates (a migration only when the schema
  * changed; pushes on MongoDB) and generates, Drizzle generates and migrates, Kysely applies pending ones.
  */
 export function dbSync(projectRoot: string): DbSync | undefined {

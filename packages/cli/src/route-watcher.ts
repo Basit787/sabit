@@ -8,7 +8,6 @@ import { addRouteTests, formatScaffold, report } from "./commands/add.ts";
 import {
   addAccessRules,
   DOCS_RESERVED,
-  detectAlias,
   detectImportExtension,
   detectProjectStyle,
   detectQuoteStyle,
@@ -41,7 +40,7 @@ export interface RouteWatcherOptions {
 
 /*
  * Watches the routes folder for `sabit dev`: new empty folders get endpoints, the route
- * tree follows every change, src/lib/config/env.ts follows .env, and empty middleware.ts and *.repository.pattern.ts
+ * tree follows every change, src/lib/config/env.ts follows .env, and empty middleware.ts and *.repository.ts
  * files get starters. Two watchers running at once is harmless.
  */
 export async function startRouteWatcher(options: RouteWatcherOptions): Promise<{ close(): void }> {
@@ -295,7 +294,7 @@ async function fillEmptySchema(
 }
 
 /*
- * A new, empty <name>.repository.pattern.ts gets the repository for that model (a file deleted
+ * A new, empty <name>.repository.ts gets the repository for that model (a file deleted
  * meanwhile is skipped).
  */
 async function fillEmptyRepositoryPattern(
@@ -321,22 +320,14 @@ async function fillEmptyRepositoryPattern(
       return;
     }
 
-    const alias = detectAlias(cwd);
-    const from = (target: string) => {
-      if (alias === "@") return `@/${target}`;
-      if (alias) return `#src/${target}`;
-      const path = relative(dirname(file), join(srcDir, target)).split(sep).join("/");
-
-      return path.startsWith(".") ? path : `./${path}`;
-    };
     const base = (path.split(/[\\/]/).at(-1) as string).slice(0, -REPOSITORY_PATTERN_SUFFIX.length);
-    // src/lib/db/, or src/db/ in projects made before it moved.
-    const db = path.split(/[\\/]/)[0] === "db" ? "db" : "lib/db";
+    // src/lib/db/, or src/db/ in projects made before it moved. Always imported through @/.
+    const db = existsSync(join(srcDir, "db")) ? "@/db" : "@/lib/db";
     const source = repositoryPatternFile(
       orm,
       base,
-      { repository: from(`${db}/repository`), models: from(`${db}/models`) },
-      alias === "@" ? "" : detectImportExtension(cwd),
+      { repository: `${db}/repository`, models: `${db}/models`, db },
+      "",
     );
 
     await writeFile(

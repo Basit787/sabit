@@ -146,7 +146,7 @@ curl -X POST localhost:3000/products -H 'authorization: Bearer secret' \
 
 ### Real sign-in: `sabit setup auth`
 
-Pick one; both keep their code in `src/lib/auth/` (helpers in `src/lib/auth/utils/`)
+Pick one; both keep their code in `src/lib/auth/` (helpers in `src/lib/auth/lib/`)
 and have the same routes: `POST /auth/register`,
 `/auth/login`, `/auth/logout` and `GET /auth/me`. Register takes `name`,
 `email` and `password`; login takes `email` and `password`. On the first start

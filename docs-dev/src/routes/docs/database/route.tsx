@@ -25,7 +25,7 @@ function Content() {
               in <C>src/lib/db/index.ts</C> plus a migration (Kysely)
             </span>,
           ],
-          ["Its repository", <C key="b">src/lib/db/products.repository.pattern.ts</C>],
+          ["Its repository", <C key="b">src/routes/products/products.repository.ts</C>],
           [
             "The endpoints",
             <C key="c">src/routes/products/api.ts, src/routes/products/[id]/api.ts</C>,
@@ -83,13 +83,14 @@ function Content() {
         <C>create</C>, <C>update</C>, <C>delete</C> and <C>deleteMany</C>. The example already has
         one. For a new model, create an empty file while <C>sabit dev</C> runs and it's filled in:
       </p>
-      <Code lang="sh">{`touch src/lib/db/orders.repository.pattern.ts   # model Order must exist`}</Code>
+      <Code lang="sh">{`touch src/routes/orders/orders.repository.ts   # model Order must exist`}</Code>
       <Code
-        title="src/lib/db/products.repository.pattern.ts"
+        title="src/routes/products/products.repository.ts"
         lang="ts"
-      >{`import { createRepository } from "./repository.ts";
+      >{`import { prisma } from "@/lib/db";
+import { createRepository } from "@/lib/db/repository";
 
-export const productRepository = createRepository("product"); // the Prisma model
+export const productRepository = createRepository(prisma.product); // the Prisma model
 
 export type Product = Awaited<ReturnType<typeof productRepository.findAll>>[number];
 export type NewProduct = Parameters<typeof productRepository.create>[0];`}</Code>
@@ -105,7 +106,7 @@ export type NewProduct = Parameters<typeof productRepository.create>[0];`}</Code
       >{`import { CreatedResponse } from "@sabit/router";
 
 import { asyncHandler } from "@/lib/async-handler";
-import { productRepository } from "@/lib/db/products.repository.pattern";
+import { productRepository } from "@/routes/products/products.repository";
 import type { Context } from "@/sabit.route";
 
 // GET /products: every product.
@@ -124,7 +125,7 @@ export const POST = asyncHandler(async ({ body }: Context<"/products", "POST">) 
         title="src/routes/products/[id]/api.ts"
         lang="ts"
       >{`import { asyncHandler } from "@/lib/async-handler";
-import { productRepository } from "@/lib/db/products.repository.pattern";
+import { productRepository } from "@/routes/products/products.repository";
 import { notFound } from "@/lib/http-errors";
 import type { Context } from "@/sabit.route";
 
@@ -191,15 +192,15 @@ export default defineSchemas({
       <Code
         title="test/request.ts"
         lang="ts"
-      >{`vi.mock("@/lib/db/orders.repository.pattern", async () => {
+      >{`vi.mock("@/routes/orders/orders.repository", async () => {
   const { memoryRepository } = await import("#test/memory.ts");
   return { orderRepository: memoryRepository() };
 });`}</Code>
 
       <Callout>
         A new resource in short: add the model →{" "}
-        <C>touch src/lib/db/orders.repository.pattern.ts</C> → <C>mkdir src/routes/orders</C> (while{" "}
-        <C>sabit dev</C> runs; it writes the routes, schema, access rules and tests) → replace the
+        <C>mkdir src/routes/orders</C> (while <C>sabit dev</C> runs; it writes the routes, schema,
+        access rules and tests) → <C>touch src/routes/orders/orders.repository.ts</C> → replace the
         sample data in its <C>api.ts</C> files with <C>orderRepository</C>, as in{" "}
         <C>src/routes/products/</C>.
       </Callout>

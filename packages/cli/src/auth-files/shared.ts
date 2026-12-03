@@ -54,9 +54,9 @@ export function currentUser(ctx: RouteContext) {
   if (!header) return undefined;
   const token = header.replace(/^Bearer /, "");
   if (sameSecret(token, process.env.ADMIN_TOKEN)) {
-    return { id: "admin", role: "admin", permissions: ["*"] };
+    return { id: "admin", role: "admin" };
   }
-  if (sameSecret(token, process.env.AUTH_TOKEN)) return { id: "user", role: "user", permissions: [] };
+  if (sameSecret(token, process.env.AUTH_TOKEN)) return { id: "user", role: "user" };
   throw unauthorized("Invalid or expired token");
 }
 
@@ -73,12 +73,13 @@ function sameSecret(given: string | undefined, secret: string | undefined): bool
 
 // What an admin may change on an account (`users/schema.ts`), for both kinds of auth.
 export const ACCOUNTS_SCHEMA = `import { defineSchema } from "@sabit/schema";
+import { ROLES } from "@/lib/auth/roles";
 
 // What PATCH /users/:id may change. Anything else (password, email) is dropped.
 export default defineSchema({
   name: { type: String, trim: true, minLength: 1, maxLength: 100, example: "Ada Lovelace" },
-  // Any role that exists (built in or created through /admin/roles); checked when it's set.
-  role: { type: String, trim: true, match: /^[a-z][a-z0-9-]*$/, example: "editor" },
+  // One of ROLES in src/lib/auth/roles.ts.
+  role: { type: String, enum: [...ROLES], example: "manager" },
 });
 `;
 
@@ -90,16 +91,16 @@ export const AUTH_ACCESS: Record<AuthKind, Record<string, string>> = {
     "/auth/me": "true",
     "/auth/refresh": "false",
     "/auth/register": "false",
-    "/users": '"users:manage"',
-    "/users/[id]": '"users:manage"',
+    "/users": '"admin"',
+    "/users/[id]": '"admin"',
   },
   "better-auth": {
     "/auth/login": "false",
     "/auth/logout": "false",
     "/auth/me": "true",
     "/auth/register": "false",
-    "/users": '"users:manage"',
-    "/users/[id]": '"users:manage"',
+    "/users": '"admin"',
+    "/users/[id]": '"admin"',
   },
 };
 

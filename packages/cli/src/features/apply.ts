@@ -15,18 +15,20 @@ import { execBin, runScript } from "../project.ts";
 import {
   addAccessRules,
   COLLECTION_ACCESS,
-  itemAccess,
   LIB_DIR,
-  OLD_ITEM_ACCESS,
+  OLD_PERMISSION_ITEM_ACCESS,
+  OLD_USERS_ACCESS,
   planScaffold,
   replaceAccessRule,
   testLocation,
 } from "../scaffold.ts";
 import {
   ACCESS_ADMIN_RULES,
+  DATABASE_ACCOUNTS_SCHEMA,
   type Extra,
   planStack,
   ROLES_ACCESS,
+  ROLES_FILE,
   usersCollectionRoute,
   usersItemRoute,
 } from "../stack/index.ts";
@@ -55,7 +57,7 @@ import type { Features, Project, State } from "./types.ts";
 
 /*
  * Writes files without overwriting your changes: a file is written when it's missing or still exactly
- * what sabit last wrote (its fingerprint in .sabit/state.json); otherwise sabit's version goes next to it.
+ * what sabit last wrote (its fingerprint in sabit's state); otherwise sabit's version goes next to it.
  */
 class Writer {
   readonly dir: string;
@@ -132,7 +134,7 @@ function composeServices(extras: readonly Extra[]): Service[] {
 
 /*
  * Brings the project to `features`: its files (users routes for memory, a database or accounts; auth;
- * stack; Docker), package.json, .env, ignore files, entry imports and pnpm settings, then .sabit/state.json.
+ * stack; Docker), package.json, .env, ignore files, entry imports and pnpm settings, then sabit's state.
  * Returns the next steps to print. Files you changed are kept (see Writer).
  */
 export async function applyFeatures(
@@ -150,7 +152,9 @@ export async function applyFeatures(
     orm: features.orm,
     extras: features.extras,
     auth: features.auth,
+    roles: features.roles,
   };
+  const databaseRoles = Boolean(features.auth && features.orm && features.roles === "database");
   const plan = planStack(stack, { name: project.name, ext, nest });
   const services = composeServices(features.extras);
   const docker = features.docker;
@@ -169,6 +173,8 @@ export async function applyFeatures(
   }
 
   if (!features.auth) await writer.write("src/lib/auth/index.ts", quoted(authPlaceholderFile()));
+  // Roles in code (the typed ROLES list); with database roles the plan wrote src/lib/auth/roles.ts.
+  if (!databaseRoles) await writer.write("src/lib/auth/roles.ts", quoted(ROLES_FILE));
   for (const file of LEGACY_AUTH_FILES) await writer.remove(file);
   for (const file of [...OLD_DOCS_FILES, ...OLD_AUTH_ROUTES]) await writer.remove(file);
 
@@ -200,7 +206,7 @@ export async function applyFeatures(
     if (file.file.startsWith(LIB_DIR)) {
       await writer.write(`src/lib/${file.file.slice(LIB_DIR.length)}`, file.content);
     } else if (features.auth) {
-      if (file.kind !== "route") await writer.write(route, quoted(ACCOUNTS_SCHEMA));
+      if (file.kind !== "route") await writer.write(route, quoted(databaseRoles ? DATABASE_ACCOUNTS_SCHEMA : ACCOUNTS_SCHEMA));
       else await writer.remove(test);
     } else if (features.orm && file.kind === "route") {
       await writer.write(route, quoted(item ? usersItemRoute(ext) : usersCollectionRoute(ext)));
@@ -236,6 +242,7 @@ export async function applyFeatures(
         usersInMemory,
         Boolean(features.orm),
         ext,
+        databaseRoles,
       ),
     ),
   );
@@ -280,20 +287,25 @@ export async function applyFeatures(
   if (features.auth) {
     const access: Record<string, string> = {
       ...AUTH_ACCESS[features.auth],
-      ...(accessRules ? { ...ACCESS_ADMIN_RULES, ...ROLES_ACCESS } : {}),
+      ...(accessRules ? ACCESS_ADMIN_RULES : {}),
+      ...(databaseRoles ? ROLES_ACCESS : {}),
     };
 
     await replaceAccessRule(
       routesDir,
       "/users",
-      ["{ POST: true }", COLLECTION_ACCESS],
+      ["{ POST: true }", COLLECTION_ACCESS, OLD_USERS_ACCESS],
       access["/users"] as string,
       quote,
     );
     await replaceAccessRule(
       routesDir,
       "/users/[id]",
-      ['{ PUT: true, PATCH: true, DELETE: "admin" }', OLD_ITEM_ACCESS, itemAccess("users")],
+      [
+        '{ PUT: true, PATCH: true, DELETE: "admin" }',
+        OLD_USERS_ACCESS,
+        OLD_PERMISSION_ITEM_ACCESS("users"),
+      ],
       access["/users/[id]"] as string,
       quote,
     );
@@ -325,6 +337,7 @@ export async function applyFeatures(
       database: features.database,
       services,
       localRegistry: project.localRegistry,
+      websocket: features.extras.includes("websocket"),
     };
 
     await writer.write("docker-compose.yml", composeFile(project.name, choice));

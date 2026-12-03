@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
+import { dirname, join, resolve } from "node:path";
 
 import { FRAMEWORKS } from "../frameworks.ts";
 import type { PackageManager } from "../project.ts";
@@ -10,15 +11,23 @@ import type { Features, Project, State } from "./types.ts";
 
 export const sha = (content: string) => createHash("sha256").update(content).digest("hex");
 
+// Where older projects kept the state, inside the project; moved out on the next write.
+const LEGACY_STATE_FILES = [".sabit/state.json", "sabit.json"];
+
 /*
- * Where sabit keeps what it set up (features, and a fingerprint of every file it wrote): out of the
- * project root, in a dot folder that's committed with the project. Older projects had sabit.json.
+ * Where sabit keeps what it set up (features, and a fingerprint of every file it wrote): outside the
+ * project, in ~/.sabit/projects/<id of the project folder>/state.json (SABIT_HOME moves ~/.sabit).
+ * Without it (another machine, a fresh clone) sabit reads the features from the project's files.
  */
-export const STATE_FILE = ".sabit/state.json";
-const LEGACY_STATE_FILE = "sabit.json";
+export function stateFile(dir: string): string {
+  const root = resolve(dir);
+  const id = sha(existsSync(root) ? realpathSync(root) : root).slice(0, 16);
+
+  return join(process.env.SABIT_HOME ?? join(homedir(), ".sabit"), "projects", id, "state.json");
+}
 
 export function readState(dir: string): State | undefined {
-  const file = [STATE_FILE, LEGACY_STATE_FILE].map((name) => join(dir, name)).find(existsSync);
+  const file = [stateFile(dir), ...LEGACY_STATE_FILES.map((name) => join(dir, name))].find(existsSync);
 
   if (!file) return undefined;
 
@@ -27,13 +36,15 @@ export function readState(dir: string): State | undefined {
   return { features: state.features ?? { extras: [] }, files: state.files ?? {} };
 }
 
-// Saves the state to .sabit/state.json, removing an old root sabit.json.
+// Saves the state outside the project (stateFile), removing a copy an older sabit kept inside it.
 export function writeState(dir: string, state: State): void {
-  const file = join(dir, STATE_FILE);
+  const file = stateFile(dir);
 
   mkdirSync(dirname(file), { recursive: true });
-  writeFileSync(file, `${JSON.stringify(state, null, 2)}\n`);
-  rmSync(join(dir, LEGACY_STATE_FILE), { force: true });
+  writeFileSync(file, `${JSON.stringify({ project: resolve(dir), ...state }, null, 2)}\n`);
+  for (const name of LEGACY_STATE_FILES) rmSync(join(dir, name), { force: true });
+  const legacyDir = join(dir, ".sabit");
+  if (existsSync(legacyDir) && readdirSync(legacyDir).length === 0) rmSync(legacyDir, { recursive: true });
 }
 
 /*
@@ -58,10 +69,12 @@ export function detectFeatures(dir: string): Features {
       ["kafkajs", "kafka"],
       ["amqplib", "rabbitmq"],
       ["nodemailer", "mailpit"],
+      ["ws", "websocket"],
     ] as const
   ).flatMap(([dep, extra]) => (deps[dep] ? [extra] : []));
   const legacy = join(dir, "src/auth.ts");
   const jwt =
+    existsSync(join(dir, "src/lib/auth/lib/jwt.ts")) ||
     existsSync(join(dir, "src/lib/auth/utils/jwt.ts")) ||
     existsSync(join(dir, "src/auth/utils/jwt.ts")) ||
     (existsSync(legacy) && readFileSync(legacy, "utf8").includes('"jose"'));
@@ -72,6 +85,7 @@ export function detectFeatures(dir: string): Features {
     orm,
     extras: extras.filter((e) => e !== "redis" || !extras.includes("bullmq")),
     auth: deps["better-auth"] ? "better-auth" : jwt ? "jwt" : undefined,
+    roles: existsSync(join(dir, "src/routes/admin/roles")) ? "database" : deps["better-auth"] || jwt ? "code" : undefined,
     docker: docker
       ? {
           dockerfile: existsSync(join(dir, "Dockerfile")),

@@ -4,6 +4,8 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
+import { readState } from "../src/features/detect.ts";
+import type { State } from "../src/features/types.ts";
 import { run } from "../src/index.ts";
 import { captureOutput, tempProject } from "./helpers.ts";
 
@@ -163,7 +165,7 @@ describe("sabit", () => {
           'apiDocs: { title: "my-app API" }',
         );
         expect(out.lines).toContain("  pnpm sabit setup");
-        expect(JSON.parse(await readFile(join(dir, ".sabit/state.json"), "utf8")).features).toEqual(
+        expect(readState(dir)?.features).toEqual(
           {
             extras: [],
           },
@@ -300,13 +302,13 @@ describe("sabit", () => {
 
       expect(await run(["setup", "auth", "docker", "--no-install"], { cwd, out })).toBe(0);
 
-      expect(await readFile(join(cwd, "src/lib/auth/utils/jwt.ts"), "utf8")).toContain(
+      expect(await readFile(join(cwd, "src/lib/auth/lib/jwt.ts"), "utf8")).toContain(
         "jsonwebtoken",
       );
       expect(existsSync(join(cwd, "src/routes/auth/login/api.ts"))).toBe(true);
       expect(existsSync(join(cwd, "Dockerfile"))).toBe(true);
       expect(existsSync(join(cwd, "docker-compose.yml"))).toBe(true);
-      const state = JSON.parse(await readFile(join(cwd, ".sabit/state.json"), "utf8"));
+      const state = readState(cwd) as State;
 
       expect(state.features.auth).toBe("jwt");
       expect(state.features.docker).toEqual({ dockerfile: true, compose: true, app: true });
@@ -371,18 +373,16 @@ describe("sabit", () => {
       expect(existsSync(join(cwd, "src/routes/admin/access/[id]/api.ts"))).toBe(true);
       const middleware = await readFile(join(cwd, "src/middleware.ts"), "utf8");
 
-      expect(middleware).toContain('"/admin/access": "access:manage"');
-      // Roles and permissions: stored in the database, managed through /admin/roles.
+      expect(middleware).toContain('"/admin/access": "admin"');
+      // Roles: one typed list in code; the access list only takes names from it.
       expect(await readFile(join(cwd, "src/lib/auth/roles.ts"), "utf8")).toContain(
-        "roleRepository",
+        'export const ROLES = ["admin", "manager", "user"] as const;',
       );
-      expect(existsSync(join(cwd, "src/routes/admin/roles/[id]/api.ts"))).toBe(true);
-      expect(await readFile(join(cwd, "src/lib/db/schema.ts"), "utf8")).toContain(
-        'pgTable(\n  "roles"',
-      );
+      expect(middleware).toContain("Partial<Record<RoutePattern, Access>>");
+      expect(existsSync(join(cwd, "src/routes/admin/roles"))).toBe(false);
       expect(middleware).toContain("await accessFor(ctx, access[ctx.route as RoutePattern])");
       expect(await readFile(join(cwd, "test/request.ts"), "utf8")).toContain(
-        "access-rules.repository.pattern",
+        "access-rules.repository",
       );
     });
 

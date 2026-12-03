@@ -33,7 +33,7 @@ commit or push (W27 gives the commands).
 
 ## Checks
 
-`pnpm typecheck`, `pnpm test`, `pnpm lint` (C8). Try the CLI like a user:
+`pnpm typecheck`, `pnpm test`, `pnpm lint` (C8), only when asked (W5). Try the CLI like a user:
 `make local-up`, then `npm_config_registry=http://localhost:4873 npm create sabit@latest`.
 
 ## Skills and agents
