@@ -29,7 +29,10 @@ export function seoFiles(): Plugin {
       server.middlewares.use((req, res, next) => {
         const content = files()[(req.url ?? "").replace(/^\//, "")];
         if (!content) return next();
-        res.setHeader("content-type", req.url?.endsWith(".xml") ? "application/xml" : "text/plain; charset=utf-8");
+        res.setHeader(
+          "content-type",
+          req.url?.endsWith(".xml") ? "application/xml" : "text/plain; charset=utf-8",
+        );
         res.end(content);
       });
     },
@@ -66,7 +69,10 @@ Sitemap: ${base}/sitemap.xml
 function sitemap(base: string): string {
   const today = new Date().toISOString().slice(0, 10);
   const urls = pages(base)
-    .map((page) => `  <url>\n    <loc>${escapeXml(page.url)}</loc>\n    <lastmod>${today}</lastmod>\n  </url>`)
+    .map(
+      (page) =>
+        `  <url>\n    <loc>${escapeXml(page.url)}</loc>\n    <lastmod>${today}</lastmod>\n  </url>`,
+    )
     .join("\n");
 
   return `<?xml version="1.0" encoding="UTF-8"?>

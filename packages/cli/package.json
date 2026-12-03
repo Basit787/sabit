@@ -44,9 +44,6 @@
     "fastify",
     "nestjs"
   ],
-  "bin": {
-    "sabit": "./dist/bin.js"
-  },
   "exports": {
     ".": {
       "@sabit/source": "./src/index.ts",

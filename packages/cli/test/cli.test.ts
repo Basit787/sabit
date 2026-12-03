@@ -165,11 +165,9 @@ describe("sabit", () => {
           'apiDocs: { title: "my-app API" }',
         );
         expect(out.lines).toContain("  pnpm sabit setup");
-        expect(readState(dir)?.features).toEqual(
-          {
-            extras: [],
-          },
-        );
+        expect(readState(dir)?.features).toEqual({
+          extras: [],
+        });
       },
     );
 

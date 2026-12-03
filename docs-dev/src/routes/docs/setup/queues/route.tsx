@@ -18,8 +18,8 @@ npx sabit init my-api --with bullmq,kafka,rabbitmq,mailpit`}</Code>
       <H2>The layout</H2>
       <p>
         Every service follows the same shape: a client or connection, one folder per queue or topic
-        (its <C>constant.ts</C>, the code that sends, the code that handles), and an{" "}
-        <C>index.ts</C> the server entry imports to start the workers and consumers.
+        (its <C>constant.ts</C>, the code that sends, the code that handles), and an <C>index.ts</C>{" "}
+        the server entry imports to start the workers and consumers.
       </p>
       <Code lang="text">{`src/lib/
   redis/client.ts
@@ -54,7 +54,10 @@ npx sabit init my-api --with bullmq,kafka,rabbitmq,mailpit`}</Code>
       </Callout>
 
       <H2>Redis</H2>
-      <Code title="src/routes/products/[id]/api.ts" lang="ts">{`import { redis } from "@/lib/redis/client";
+      <Code
+        title="src/routes/products/[id]/api.ts"
+        lang="ts"
+      >{`import { redis } from "@/lib/redis/client";
 
 // Cache a product for 60 seconds.
 const key = \`product:\${params.id}\`;
@@ -67,7 +70,10 @@ return product;`}</Code>
 
       <H2>BullMQ jobs</H2>
       <H3>Add a job from a route</H3>
-      <Code title="src/routes/users/api.ts" lang="ts">{`import { emailQueue } from "@/lib/bullmq/email/queue";
+      <Code
+        title="src/routes/users/api.ts"
+        lang="ts"
+      >{`import { emailQueue } from "@/lib/bullmq/email/queue";
 
 export const POST = asyncHandler(async ({ body }) => {
   const user = await userRepository.create(body);
@@ -125,8 +131,7 @@ import { scheduleNightlyReport } from "@/lib/bullmq/reports/queue";
 await scheduleNightlyReport();`}</Code>
       <Callout type="warning">
         Workers run inside the API process, which is fine to start with. When jobs get heavy, run{" "}
-        <C>src/lib/bullmq/index.ts</C> as its own process and drop its import from the server
-        entry.
+        <C>src/lib/bullmq/index.ts</C> as its own process and drop its import from the server entry.
       </Callout>
 
       <H2>Kafka</H2>
@@ -145,7 +150,10 @@ await scheduleNightlyReport();`}</Code>
         ]}
       />
       <H3>Publish from a route</H3>
-      <Code title="src/routes/users/api.ts" lang="ts">{`import { publishUserEvent } from "@/lib/kafka/user-events/producer";
+      <Code
+        title="src/routes/users/api.ts"
+        lang="ts"
+      >{`import { publishUserEvent } from "@/lib/kafka/user-events/producer";
 
 await publishUserEvent({ type: "user.created", userId: String(user.id) });`}</Code>
       <H3>Add your own topic</H3>
@@ -163,14 +171,20 @@ export interface OrderEvent {
   orderId: string;
   total: number;
 }`}</Code>
-      <Code title="src/lib/kafka/order-events/producer.ts" lang="ts">{`import { publish } from "@/lib/kafka/producer";
+      <Code
+        title="src/lib/kafka/order-events/producer.ts"
+        lang="ts"
+      >{`import { publish } from "@/lib/kafka/producer";
 import { ORDER_EVENTS, type OrderEvent } from "@/lib/kafka/order-events/constant";
 
 // Keyed by order: every event of one order is read in order.
 export function publishOrderEvent(event: OrderEvent) {
   return publish(ORDER_EVENTS.TOPIC, event.orderId, event);
 }`}</Code>
-      <Code title="src/lib/kafka/order-events/consumer.ts" lang="ts">{`import { kafka } from "@/lib/kafka/client";
+      <Code
+        title="src/lib/kafka/order-events/consumer.ts"
+        lang="ts"
+      >{`import { kafka } from "@/lib/kafka/client";
 import { ORDER_EVENTS, type OrderEvent } from "@/lib/kafka/order-events/constant";
 
 const consumer = kafka.consumer({ groupId: ORDER_EVENTS.GROUP_ID });
@@ -208,21 +222,30 @@ export const stopOrderEventsConsumer = () => consumer.disconnect();`}</Code>
         The management UI is at <C>http://localhost:15672</C> (guest / guest).
       </p>
       <H3>Publish from a route</H3>
-      <Code title="src/routes/users/api.ts" lang="ts">{`import { publishEmail } from "@/lib/rabbitmq/emails/publisher";
+      <Code
+        title="src/routes/users/api.ts"
+        lang="ts"
+      >{`import { publishEmail } from "@/lib/rabbitmq/emails/publisher";
 
 await publishEmail({ to: user.email, subject: "Welcome", text: \`Hi \${user.name}\` });`}</Code>
       <H3>Add your own queue</H3>
       <p>
         An <C>invoices</C> queue: copy <C>rabbitmq/emails/</C> to <C>rabbitmq/invoices/</C>:
       </p>
-      <Code title="src/lib/rabbitmq/invoices/constant.ts" lang="ts">{`export const INVOICES_QUEUE = {
+      <Code
+        title="src/lib/rabbitmq/invoices/constant.ts"
+        lang="ts"
+      >{`export const INVOICES_QUEUE = {
   NAME: "invoices",
 } as const;
 
 export interface InvoiceTask {
   orderId: string;
 }`}</Code>
-      <Code title="src/lib/rabbitmq/invoices/consumer.ts" lang="ts">{`import { getChannel } from "@/lib/rabbitmq/connection";
+      <Code
+        title="src/lib/rabbitmq/invoices/consumer.ts"
+        lang="ts"
+      >{`import { getChannel } from "@/lib/rabbitmq/connection";
 import { INVOICES_QUEUE, type InvoiceTask } from "@/lib/rabbitmq/invoices/constant";
 
 async function handle(task: InvoiceTask) {
@@ -269,8 +292,8 @@ await channel.assertQueue("invoices", {
   deadLetterRoutingKey: "invoices.failed", // nacked messages land here
 });`}</Code>
       <Callout type="warning">
-        A queue's options can't change once it exists: delete it in the management UI before
-        adding <C>deadLetterExchange</C> to an existing one.
+        A queue's options can't change once it exists: delete it in the management UI before adding{" "}
+        <C>deadLetterExchange</C> to an existing one.
       </Callout>
 
       <H2>Email</H2>
@@ -291,8 +314,8 @@ export async function processEmailJob(job: Job<EmailJob>): Promise<void> {
       </p>
 
       <p>
-        Real-time updates to browsers: <DocLink to="setup/websocket">WebSocket</DocLink>. Running
-        it all: <DocLink to="setup/docker">Docker</DocLink> and{" "}
+        Real-time updates to browsers: <DocLink to="setup/websocket">WebSocket</DocLink>. Running it
+        all: <DocLink to="setup/docker">Docker</DocLink> and{" "}
         <DocLink to="setup/deployment">Deploy</DocLink>.
       </p>
     </>

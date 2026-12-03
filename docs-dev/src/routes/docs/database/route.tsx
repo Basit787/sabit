@@ -198,11 +198,10 @@ export default defineSchemas({
 });`}</Code>
 
       <Callout>
-        A new resource in short: add the model →{" "}
-        <C>mkdir src/routes/orders</C> (while <C>sabit dev</C> runs; it writes the routes, schema,
-        access rules and tests) → <C>touch src/routes/orders/orders.repository.ts</C> → replace the
-        sample data in its <C>api.ts</C> files with <C>orderRepository</C>, as in{" "}
-        <C>src/routes/products/</C>.
+        A new resource in short: add the model → <C>mkdir src/routes/orders</C> (while{" "}
+        <C>sabit dev</C> runs; it writes the routes, schema, access rules and tests) →{" "}
+        <C>touch src/routes/orders/orders.repository.ts</C> → replace the sample data in its{" "}
+        <C>api.ts</C> files with <C>orderRepository</C>, as in <C>src/routes/products/</C>.
       </Callout>
 
       <p>

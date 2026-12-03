@@ -1,4 +1,8 @@
-import { REPOSITORY_PATHS, REPOSITORY_PATTERN_SUFFIX, repositoryPatternFile } from "./repository.ts";
+import {
+  REPOSITORY_PATHS,
+  REPOSITORY_PATTERN_SUFFIX,
+  repositoryPatternFile,
+} from "./repository.ts";
 import type { Orm, StackPlan } from "./types.ts";
 
 /*
@@ -27,7 +31,8 @@ export async function roleExists(name: string): Promise<boolean> {
 }
 `;
 
-const COMMENT = "Roles and their permissions, managed through /admin/roles (src/lib/auth/roles.ts).";
+const COMMENT =
+  "Roles and their permissions, managed through /admin/roles (src/lib/auth/roles.ts).";
 
 // Who may call the roles endpoints (merged into src/middleware.ts's access list).
 export const ROLES_ACCESS: Record<string, string> = {
@@ -81,10 +86,12 @@ export function addDatabaseRoles(plan: StackPlan, orm: Orm, ext: string): void {
       )
       .replace(
         "  const changes = body as Partial<NewUser>;\n",
+        // biome-ignore lint/suspicious/noTemplateCurlyInString: the generated route uses a template literal
         "  const changes = body as Partial<NewUser>;\n\n  if (changes.role && !(await roleExists(changes.role))) badRequest(`There's no role ${changes.role}`);\n",
       )
       .replace(
         "  const data = body as { name?: string; role?: string };\n",
+        // biome-ignore lint/suspicious/noTemplateCurlyInString: the generated route uses a template literal
         "  const data = body as { name?: string; role?: string };\n\n  if (data.role && !(await roleExists(data.role))) badRequest(`There's no role ${data.role}`);\n",
       ),
   );

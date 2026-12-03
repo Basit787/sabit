@@ -35,7 +35,10 @@ npm run dev     # API on :3000, WebSocket on ws://localhost:3001/ws`}</Code>
         head={["Client", "How it sends the token"]}
         rows={[
           ["Browser on your site", "the accessToken cookie, sent automatically (same site)"],
-          ["Browser on another origin", "the subprotocol: new WebSocket(url, [\"access_token\", token])"],
+          [
+            "Browser on another origin",
+            'the subprotocol: new WebSocket(url, ["access_token", token])',
+          ],
           ["Node, mobile, server", "an Authorization: Bearer <token> header"],
         ]}
       />
@@ -67,7 +70,11 @@ const socket = new WebSocket("ws://localhost:3001/ws", {
       <Table
         head={["Check", "When", "Result"]}
         rows={[
-          ["Origin in CORS_ORIGIN", "before the handshake", "403: other sites can't use your users' cookies"],
+          [
+            "Origin in CORS_ORIGIN",
+            "before the handshake",
+            "403: other sites can't use your users' cookies",
+          ],
           ["Valid token", "before the handshake", "401: no socket is ever opened"],
           ["Token still valid", "every 60 seconds", "close 4001: expired, signed out or deleted"],
           ["Heartbeat", "every 30 seconds", "dead connections are dropped"],
@@ -77,9 +84,9 @@ const socket = new WebSocket("ws://localhost:3001/ws", {
         ]}
       />
       <p>
-        <C>REQUIRE_AUTH</C> in <C>config.ts</C> is <C>true</C>: only signed-in users connect. Set
-        it to <C>false</C> for public sockets; room checks still apply. In production use{" "}
-        <C>wss://</C> and set <C>CORS_ORIGIN</C>: without it, browsers from any origin are refused.
+        <C>REQUIRE_AUTH</C> in <C>config.ts</C> is <C>true</C>: only signed-in users connect. Set it
+        to <C>false</C> for public sockets; room checks still apply. In production use <C>wss://</C>{" "}
+        and set <C>CORS_ORIGIN</C>: without it, browsers from any origin are refused.
       </p>
 
       <H2>Handle events</H2>
@@ -87,7 +94,10 @@ const socket = new WebSocket("ws://localhost:3001/ws", {
         Add an <C>on(...)</C> per event in <C>events.ts</C>. The handler gets the client and the
         message's data; throw a <C>SocketError</C> to answer the sender with an error.
       </p>
-      <Code title="src/lib/websocket/events.ts" lang="ts">{`import { emitToRoom, on, SocketError } from "@/lib/websocket/server";
+      <Code
+        title="src/lib/websocket/events.ts"
+        lang="ts"
+      >{`import { emitToRoom, on, SocketError } from "@/lib/websocket/server";
 
 // { "event": "join", "data": { "room": "orders" } }
 on<{ room: string }>("join", (client, { room }) => {
@@ -109,18 +119,24 @@ on<{ room: string }>("typing", (client, { room }) => {
           [<C key="c">client.join(room)</C>, "starts getting the room's events"],
           [<C key="d">client.leave(room)</C>, "stops"],
           [<C key="e">client.rooms</C>, "the rooms it's in"],
-          [<C key="f">throw new SocketError(msg)</C>, "answers { event: \"error\", data: { message } }"],
+          [
+            <C key="f">throw new SocketError(msg)</C>,
+            'answers { event: "error", data: { message } }',
+          ],
         ]}
       />
       <p>
-        Built in: <C>join</C>, <C>leave</C>, <C>chat</C> and <C>ping</C>. Every signed-in client is in
-        its own <C>user:&lt;id&gt;</C> room automatically, so all of a user's tabs and devices get
-        what's sent to them. Errors other than <C>SocketError</C> are logged and answered with
+        Built in: <C>join</C>, <C>leave</C>, <C>chat</C> and <C>ping</C>. Every signed-in client is
+        in its own <C>user:&lt;id&gt;</C> room automatically, so all of a user's tabs and devices
+        get what's sent to them. Errors other than <C>SocketError</C> are logged and answered with
         "Something went wrong", so internal details never reach clients.
       </p>
 
       <H2>Send from a route</H2>
-      <Code title="src/routes/orders/api.ts" lang="ts">{`import { emitToAll, emitToRoom, emitToUser } from "@/lib/websocket/server";
+      <Code
+        title="src/routes/orders/api.ts"
+        lang="ts"
+      >{`import { emitToAll, emitToRoom, emitToUser } from "@/lib/websocket/server";
 
 export const POST = asyncHandler(async ({ body, state }) => {
   const order = await orderRepository.create(body);

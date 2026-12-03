@@ -191,9 +191,15 @@ export default defineMiddleware(async (ctx, next) => {
         Every role is in one list. Add yours there and it can be used everywhere; a name that isn't
         in the list is a type error in the access list and a <C>400</C> from the API.
       </p>
-      <Code title="src/lib/auth/roles.ts" lang="ts">{`export const ROLES = ["admin", "manager", "user"] as const;
+      <Code
+        title="src/lib/auth/roles.ts"
+        lang="ts"
+      >{`export const ROLES = ["admin", "manager", "user"] as const;
 export type Role = (typeof ROLES)[number];`}</Code>
-      <Code title="src/middleware.ts" lang="ts">{`export const access: Partial<Record<RoutePattern, Access>> = {
+      <Code
+        title="src/middleware.ts"
+        lang="ts"
+      >{`export const access: Partial<Record<RoutePattern, Access>> = {
   "/products": { GET: false, POST: "manager" },
   "/products/[id]": { GET: false, PATCH: ["admin", "manager"], DELETE: "admin" },
   "/users": "admin",
@@ -218,7 +224,10 @@ export type Role = (typeof ROLES)[number];`}</Code>
         deploy, and a rule can name a permission (<C>"products:delete"</C>) as well as a built-in
         role:
       </p>
-      <Code title="src/middleware.ts" lang="ts">{`"/products/[id]": { GET: false, PATCH: "products:update", DELETE: ["admin", "products:delete"] },`}</Code>
+      <Code
+        title="src/middleware.ts"
+        lang="ts"
+      >{`"/products/[id]": { GET: false, PATCH: "products:update", DELETE: ["admin", "products:delete"] },`}</Code>
       <Code lang="sh">{`# A role that manages the catalog
 curl -X POST localhost:3000/admin/roles -H 'authorization: Bearer <admin token>' \\
   -H 'content-type: application/json' \\

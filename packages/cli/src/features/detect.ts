@@ -1,5 +1,13 @@
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 
@@ -27,7 +35,9 @@ export function stateFile(dir: string): string {
 }
 
 export function readState(dir: string): State | undefined {
-  const file = [stateFile(dir), ...LEGACY_STATE_FILES.map((name) => join(dir, name))].find(existsSync);
+  const file = [stateFile(dir), ...LEGACY_STATE_FILES.map((name) => join(dir, name))].find(
+    existsSync,
+  );
 
   if (!file) return undefined;
 
@@ -44,7 +54,8 @@ export function writeState(dir: string, state: State): void {
   writeFileSync(file, `${JSON.stringify({ project: resolve(dir), ...state }, null, 2)}\n`);
   for (const name of LEGACY_STATE_FILES) rmSync(join(dir, name), { force: true });
   const legacyDir = join(dir, ".sabit");
-  if (existsSync(legacyDir) && readdirSync(legacyDir).length === 0) rmSync(legacyDir, { recursive: true });
+  if (existsSync(legacyDir) && readdirSync(legacyDir).length === 0)
+    rmSync(legacyDir, { recursive: true });
 }
 
 /*
@@ -85,7 +96,11 @@ export function detectFeatures(dir: string): Features {
     orm,
     extras: extras.filter((e) => e !== "redis" || !extras.includes("bullmq")),
     auth: deps["better-auth"] ? "better-auth" : jwt ? "jwt" : undefined,
-    roles: existsSync(join(dir, "src/routes/admin/roles")) ? "database" : deps["better-auth"] || jwt ? "code" : undefined,
+    roles: existsSync(join(dir, "src/routes/admin/roles"))
+      ? "database"
+      : deps["better-auth"] || jwt
+        ? "code"
+        : undefined,
     docker: docker
       ? {
           dockerfile: existsSync(join(dir, "Dockerfile")),

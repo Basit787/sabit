@@ -14,8 +14,14 @@ function Content() {
       <Table
         head={["Question", "Adds"]}
         rows={[
-          ["Add a Dockerfile?", "Dockerfile and .dockerignore: a dev stage and a lean production stage"],
-          ["Add docker-compose.yml?", "the database and services (Redis, Kafka, RabbitMQ, Mailpit)"],
+          [
+            "Add a Dockerfile?",
+            "Dockerfile and .dockerignore: a dev stage and a lean production stage",
+          ],
+          [
+            "Add docker-compose.yml?",
+            "the database and services (Redis, Kafka, RabbitMQ, Mailpit)",
+          ],
           ["Run the app in compose too?", "an app service that reloads on save"],
         ]}
       />
@@ -39,8 +45,8 @@ npm run docker:down   # stop it (data stays in named volumes)`}</Code>
         ]}
       />
       <p>
-        <C>docker build .</C> builds the production stage. It uses your package manager's lockfile
-        (<C>npm ci</C>, <C>pnpm install --frozen-lockfile</C>, ...), and with Prisma it generates the
+        <C>docker build .</C> builds the production stage. It uses your package manager's lockfile (
+        <C>npm ci</C>, <C>pnpm install --frozen-lockfile</C>, ...), and with Prisma it generates the
         client inside the image.
       </p>
 
@@ -66,14 +72,15 @@ npm run docker:down   # stop it (data stays in named volumes)`}</Code>
           above instead, and starts once the database is healthy so migrations run.
         </li>
         <li>
-          The app service mounts your source and keeps its own <C>node_modules</C>, so saves
-          reload the server and new route folders still get their files.
+          The app service mounts your source and keeps its own <C>node_modules</C>, so saves reload
+          the server and new route folders still get their files.
         </li>
       </ul>
 
       <Callout type="warning">
-        The compose file is for development. Never put real secrets in the image: <C>.env</C> is
-        in <C>.dockerignore</C>; pass them at runtime. See <DocLink to="setup/deployment">Deploy</DocLink>.
+        The compose file is for development. Never put real secrets in the image: <C>.env</C> is in{" "}
+        <C>.dockerignore</C>; pass them at runtime. See{" "}
+        <DocLink to="setup/deployment">Deploy</DocLink>.
       </Callout>
     </>
   );

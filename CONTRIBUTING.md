@@ -23,10 +23,9 @@ Or use the Makefile shortcuts:
 
 | Command        | What it does                                                                          |
 | -------------- | ------------------------------------------------------------------------------------- |
-| `make install` | Installs dependencies                                                                 |
-| `make up`      | Installs, builds, then rebuilds packages in the background on change                  |
-| `make down`    | Stops the background rebuild                                                          |
-| `make clean`   | Stops everything, then removes builds, `node_modules/`, caches and the local registry |
+| `make up`      | Builds, then rebuilds packages on change (Ctrl+C to stop)                             |
+| `make down`    | Stops a running `make up` and the local registry                                      |
+| `make clean`   | Removes builds, `node_modules/`, caches and the local registry                        |
 
 No build step is needed for development. Each package exports its TypeScript
 sources under the `@sabit/source` condition, which the TypeScript config

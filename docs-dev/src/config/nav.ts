@@ -101,7 +101,8 @@ export const nav: NavSection[] = [
       {
         title: "Docker",
         slug: "setup/docker",
-        description: "A Dockerfile and docker-compose.yml for your project's database and services.",
+        description:
+          "A Dockerfile and docker-compose.yml for your project's database and services.",
       },
       {
         title: "Deploy",

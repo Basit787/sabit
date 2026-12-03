@@ -49,8 +49,8 @@ npx sabit setup auth --auth better-auth`}</Code>
       <H2>Option 1 — Custom JWT</H2>
       <p>
         <C>--auth jwt</C> writes plain, readable code you own, with no auth library to learn. Both
-        tokens carry only the user's id (<C>{"{ sub: userId }"}</C>); every request loads the account
-        by that id, so a changed role or a deleted account applies at once.
+        tokens carry only the user's id (<C>{"{ sub: userId }"}</C>); every request loads the
+        account by that id, so a changed role or a deleted account applies at once.
       </p>
       <Table
         head={["You get", "Notes"]}

@@ -44,12 +44,16 @@ vi.mock("@/routes/admin/access/access-rules.repository", async () => {
   const { memoryRepository } = await import("#test/memory${ext}");
   return { accessRuleRepository: memoryRepository() };
 });
-${databaseRoles ? `// Roles created through /admin/roles too.
+${
+  databaseRoles
+    ? `// Roles created through /admin/roles too.
 vi.mock("@/routes/admin/roles/roles.repository", async () => {
   const { memoryRepository } = await import("#test/memory${ext}");
   return { roleRepository: memoryRepository() };
 });
-` : ""}
+`
+    : ""
+}
 `
     : "";
   const adminToken =

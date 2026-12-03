@@ -206,7 +206,11 @@ export async function applyFeatures(
     if (file.file.startsWith(LIB_DIR)) {
       await writer.write(`src/lib/${file.file.slice(LIB_DIR.length)}`, file.content);
     } else if (features.auth) {
-      if (file.kind !== "route") await writer.write(route, quoted(databaseRoles ? DATABASE_ACCOUNTS_SCHEMA : ACCOUNTS_SCHEMA));
+      if (file.kind !== "route")
+        await writer.write(
+          route,
+          quoted(databaseRoles ? DATABASE_ACCOUNTS_SCHEMA : ACCOUNTS_SCHEMA),
+        );
       else await writer.remove(test);
     } else if (features.orm && file.kind === "route") {
       await writer.write(route, quoted(item ? usersItemRoute(ext) : usersCollectionRoute(ext)));

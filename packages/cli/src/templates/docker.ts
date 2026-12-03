@@ -238,7 +238,10 @@ export function composeFile(
         (localRegistry
           ? list("extra_hosts", ['"host.docker.internal:host-gateway"'], "      ")
           : "") +
-        list("ports", ['"127.0.0.1:3000:3000"', ...(websocket ? ['"127.0.0.1:3001:3001" # WebSocket'] : [])]) +
+        list("ports", [
+          '"127.0.0.1:3000:3000"',
+          ...(websocket ? ['"127.0.0.1:3001:3001" # WebSocket'] : []),
+        ]) +
         list("volumes", [".:/app", "/app/node_modules"]) +
         map(
           "environment",

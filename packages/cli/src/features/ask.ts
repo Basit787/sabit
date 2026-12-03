@@ -12,7 +12,11 @@ const EXTRAS: ReadonlyArray<{ value: Extra; label: string; hint: string }> = [
   { value: "kafka", label: "Kafka", hint: "event streaming (kafkajs)" },
   { value: "rabbitmq", label: "RabbitMQ", hint: "message broker (amqplib)" },
   { value: "mailpit", label: "Email", hint: "nodemailer; Mailpit catches mail in development" },
-  { value: "websocket", label: "WebSocket", hint: "real-time messages and rooms (ws), signed-in only" },
+  {
+    value: "websocket",
+    label: "WebSocket",
+    hint: "real-time messages and rooms (ws), signed-in only",
+  },
 ];
 
 const ORM_LABELS: Record<Orm, { label: string; hint: string }> = {
@@ -101,7 +105,8 @@ function featuresFromFlags(
     return undefined;
   }
 
-  const roles = installed.roles ?? (auth ? ((rolesFlag as RolesStore | undefined) ?? "code") : undefined);
+  const roles =
+    installed.roles ?? (auth ? ((rolesFlag as RolesStore | undefined) ?? "code") : undefined);
 
   return {
     ...installed,
@@ -251,7 +256,13 @@ export async function askFeatures(options: {
 
   let roles = fromFlags.roles;
 
-  if (picked.includes("auth") && auth && database && !installed.roles && flags.roles === undefined) {
+  if (
+    picked.includes("auth") &&
+    auth &&
+    database &&
+    !installed.roles &&
+    flags.roles === undefined
+  ) {
     const answer = await prompts.select<RolesStore>({
       message: "Where do roles live?",
       options: [

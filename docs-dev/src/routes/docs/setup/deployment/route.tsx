@@ -23,8 +23,8 @@ npm start          # node dist/index.js (NestJS: dist/main.js)`}</Code>
 
       <H2>2. Environment</H2>
       <p>
-        <C>src/lib/config/env.ts</C> lists every key the app reads; <C>.env.example</C> has them with
-        placeholders. Set them in your host's secret settings, never in the image.
+        <C>src/lib/config/env.ts</C> lists every key the app reads; <C>.env.example</C> has them
+        with placeholders. Set them in your host's secret settings, never in the image.
       </p>
       <Table
         head={["Key", "Set it to"]}
@@ -32,12 +32,15 @@ npm start          # node dist/index.js (NestJS: dist/main.js)`}</Code>
           [<C key="a">NODE_ENV</C>, "production (no admin seed, secure cookies)"],
           [<C key="b">PORT</C>, "the port your host gives you (default 3000)"],
           [<C key="c">DATABASE_URL</C>, "your managed PostgreSQL or MongoDB"],
+          [<C key="d">ACCESS_TOKEN_SECRET</C>, "Custom JWT: a new random string of 32+ characters"],
           [
-            <C key="d">ACCESS_TOKEN_SECRET</C>,
-            "Custom JWT: a new random string of 32+ characters",
+            <C key="e">REFRESH_TOKEN_SECRET</C>,
+            "Custom JWT: another one, different from the first",
           ],
-          [<C key="e">REFRESH_TOKEN_SECRET</C>, "Custom JWT: another one, different from the first"],
-          [<C key="f">BETTER_AUTH_SECRET</C>, "Better Auth: a random string; BETTER_AUTH_URL: your API's URL"],
+          [
+            <C key="f">BETTER_AUTH_SECRET</C>,
+            "Better Auth: a random string; BETTER_AUTH_URL: your API's URL",
+          ],
           [<C key="g">REDIS_URL</C>, "managed Redis (also used by BullMQ)"],
           [<C key="h">KAFKA_BROKERS</C>, "comma-separated brokers of your cluster"],
           [<C key="i">RABBITMQ_URL</C>, "amqps://user:pass@host/vhost"],
@@ -49,8 +52,8 @@ node -e "console.log(require('node:crypto').randomBytes(48).toString('base64url'
 
       <H2>3. Migrations</H2>
       <p>
-        <C>sabit dev</C> migrates on start in development. In production apply the migrations
-        you committed before the new version starts:
+        <C>sabit dev</C> migrates on start in development. In production apply the migrations you
+        committed before the new version starts:
       </p>
       <Table
         head={["ORM", "Command"]}
@@ -64,17 +67,19 @@ node -e "console.log(require('node:crypto').randomBytes(48).toString('base64url'
       />
       <Callout>
         The first admin (<C>admin@example.com</C>) is only seeded outside production. Create your
-        admin before deploying, or run the seed once against the production database and change
-        its password right away.
+        admin before deploying, or run the seed once against the production database and change its
+        password right away.
       </Callout>
 
       <H2>4. Checklist</H2>
       <ul>
-        <li>Secrets are new for production, not copied from <C>.env</C>.</li>
+        <li>
+          Secrets are new for production, not copied from <C>.env</C>.
+        </li>
         <li>
           Workers: BullMQ workers run inside the server by default; with heavy jobs run{" "}
-          <C>src/lib/bullmq/index.ts</C> as a separate process. Kafka and RabbitMQ consumers
-          belong in their own processes too.
+          <C>src/lib/bullmq/index.ts</C> as a separate process. Kafka and RabbitMQ consumers belong
+          in their own processes too.
         </li>
         <li>
           Kafka topics exist with a production <C>replicationFactor</C> (3); see{" "}
